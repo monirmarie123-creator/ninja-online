@@ -724,8 +724,8 @@ function onBattleFinish(room, ctx) {
     if (a.rewardedBattles.includes(room.battleId)) continue;
     a.rewardedBattles.push(room.battleId);
     a.rewardedBattles = a.rewardedBattles.slice(-100);
-    const won = room.mode === 'coop' ? room.winner === 'players' : room.winner === p.id;
-    const full = won || room.mode === 'coop';
+    const won = (room.mode === 'coop' || room.mode === 'solo') ? room.winner === 'players' : room.winner === p.id;
+    const full = won || room.mode === 'coop' || room.mode === 'solo';
     const xp = room.rewards ? (full ? room.rewards.xp : Math.floor(room.rewards.xp / 3)) : 0;
     const gold = room.rewards ? (full ? room.rewards.gold : Math.floor(room.rewards.gold / 3)) : 0;
     grantRewards(a, { xp, gold });
@@ -734,7 +734,7 @@ function onBattleFinish(room, ctx) {
     if (won) {
       a.wins += 1;
       questProgress(a, 'win_any', 1);
-      if (room.mode === 'coop') { a.stats.coopWins += 1; a.stats.bossKills += 1; questProgress(a, 'win_coop', 1); questProgress(a, 'boss_kill', 1); }
+      if (room.mode === 'coop' || room.mode === 'solo') { if (room.mode === 'coop') { a.stats.coopWins += 1; questProgress(a, 'win_coop', 1); } a.stats.bossKills += 1; questProgress(a, 'boss_kill', 1); }
       else { a.stats.pvpWins += 1; questProgress(a, 'win_pvp', 1); }
     } else a.losses += 1;
     if (room.mode === 'arena') {

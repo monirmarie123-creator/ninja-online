@@ -174,7 +174,7 @@ function applyEquipBonuses(fighter, owner) {
 function buildTeams(room) {
   room.fighters = [];
   room.players.forEach((p, i) => {
-    p.side = room.mode === 'coop' ? 'players' : 'side' + i;
+    p.side = (room.mode === 'coop' || room.mode === 'solo') ? 'players' : 'side' + i;
     p.combinedCooldown = 0;
     room.fighters.push(applyEquipBonuses(makeFighter(p, { id: p.id, name: p.name, gender: p.gender, element: p.element, color: p.color, role: 'attacker', isMain: true }), p));
     p.team.forEach((cid, j) => {
@@ -182,13 +182,15 @@ function buildTeams(room) {
       room.fighters.push(makeFighter(p, { id: p.id + '-c' + (j + 1), name: c.name, nameEn: c.nameEn, gender: c.gender, element: c.element, color: c.color, role: c.role }));
     });
   });
-  if (room.mode === 'coop') {
+  if (room.mode === 'coop' || room.mode === 'solo') {
     const lvlBonus = room.players.reduce((s, p) => s + p.level, 0);
     for (const e of COOP_ENEMIES) {
       const f = makeFighter({ id: 'enemies', level: Math.round(lvlBonus / 2), side: 'enemies' },
         { id: 'enemy-' + e.key, name: e.name, nameEn: e.nameEn, icon: e.icon, gender: e.gender, element: e.element, color: e.color, role: e.role });
-      f.maxHp = e.hp + lvlBonus * 10; f.hp = f.maxHp;
+      f.maxHp = e.hp + lvlBonus * 10;
       f.attackPower = e.attack + Math.floor(lvlBonus / 2); f.defense = e.defense; f.speed = e.speed;
+      if (room.mode === 'solo') { const st = room.stage || 1; f.maxHp = Math.round(f.maxHp * (0.30 + st * 0.10)); f.attackPower = Math.max(6, Math.round(e.attack * (0.55 + st * 0.12))); }
+      f.hp = f.maxHp;
       f.ownerId = null; f.isEnemy = true;
       room.fighters.push(f);
     }
@@ -212,7 +214,7 @@ function publicPlayer(p) {
 }
 function publicState(room) {
   return {
-    code: room.code, mode: room.mode, phase: room.phase, battleId: room.battleId,
+    code: room.code, mode: room.mode, stage: room.stage || 1, phase: room.phase, battleId: room.battleId,
     players: room.players.map(publicPlayer),
     fighters: (room.fighters || []).map(publicFighter),
     enemies: (room.fighters || []).filter(f => f.isEnemy).map(publicFighter),
@@ -263,7 +265,7 @@ function startBattle(room) {
   room.winner = null; room.rewards = null; room.log = []; room.logEn = []; room.rewardApplied = false; room.round = 1;
   room.players.forEach(p => { p.summonUsed = false; });
   buildTeams(room);
-  log(room, room.mode === 'coop' ? '⚔️ بدأت المهمة المشتركة! فريقاكما ضد الظلال.' : '⚔️ بدأت معركة الأرينا! فريق ضد فريق.', room.mode === 'coop' ? '⚔️ Co-op mission started! Your teams vs the shadows.' : '⚔️ Arena battle started! Team vs team.');
+  log(room, room.mode === 'solo' ? '⚔️ بدأت مغامرتك الفردية! فريقك ضد الظلال.' : room.mode === 'coop' ? '⚔️ بدأت المهمة المشتركة! فريقاكما ضد الظلال.' : '⚔️ بدأت معركة الأرينا! فريق ضد فريق.', room.mode === 'solo' ? '⚔️ Your solo adventure started! Your team vs the shadows.' : room.mode === 'coop' ? '⚔️ Co-op mission started! Your teams vs the shadows.' : '⚔️ Arena battle started! Team vs team.');
   setEvent(room, { kind: 'start' });
   beginRound(room);
   advanceToHuman(room);
@@ -281,9 +283,9 @@ function finishBattle(room, winner) {
   room.turnFighterId = null; room.turnOwnerId = null;
   clearTurnTimer(room);
   room.players.forEach(p => { p.ready = false; });
-  if (room.mode === 'coop') {
-    room.rewards = winner === 'players' ? { xp: 80, gold: 110 } : { xp: 12, gold: 8 };
-    log(room, winner === 'players' ? '🏆 انتصر الفريقان في المهمة المشتركة!' : '💀 سقط الفريق... حاولا مجددًا.', winner === 'players' ? '🏆 Both teams won the co-op mission!' : '💀 The team fell... try again.');
+  if (room.mode === 'coop' || room.mode === 'solo') {
+    room.rewards = winner === 'players' ? (room.mode === 'solo' ? { xp: 60, gold: 80 } : { xp: 80, gold: 110 }) : { xp: 12, gold: 8 };
+    log(room, winner === 'players' ? '🏆 انتصر فريقك على الظلال!' : '💀 سقط فريقك... حاول مجددًا.', winner === 'players' ? '🏆 Your team defeated the shadows!' : '💀 Your team fell... try again.');
   } else {
     const champ = room.players.find(p => p.id === winner);
     room.rewards = { xp: 50, gold: 60 };
@@ -298,7 +300,7 @@ function checkEnd(room) {
   const sides = [...new Set(room.fighters.map(f => f.side))];
   const aliveSides = sides.filter(s => room.fighters.some(f => f.side === s && f.alive));
   if (aliveSides.length > 1) return false;
-  if (room.mode === 'coop') finishBattle(room, aliveSides[0] === 'players' ? 'players' : 'enemies');
+  if (room.mode === 'coop' || room.mode === 'solo') finishBattle(room, aliveSides[0] === 'players' ? 'players' : 'enemies');
   else {
     const champ = room.players.find(p => p.side === aliveSides[0]);
     finishBattle(room, champ ? champ.id : null);
@@ -512,9 +514,9 @@ function applyAction(room, player, action, forced) {
   return null;
 }
 
-function createRoom(mode, player) {
+function createRoom(mode, player, stage) {
   const room = {
-    code: randCode(), mode: mode === 'coop' ? 'coop' : 'arena', phase: 'lobby',
+    code: randCode(), mode: ['coop','solo'].includes(mode) ? mode : 'arena', stage: Math.min(3, Math.max(1, stage|0 || 1)), phase: 'lobby',
     players: [player], fighters: [], turnFighterId: null, turnOwnerId: null,
     turnOrder: [], turnPtr: 0, round: 1, turnTimer: null, turnDeadline: null,
     winner: null, rewards: null, battleId: null, log: [], logEn: [], ranked: false, rewardApplied: false, lastEvent: null,
@@ -544,10 +546,11 @@ function handleMessage(ws, raw) {
     const player = sanitizePlayer(msg.player);
     meta.attachToPlayer(ws, player);
     player.ws = ws;
-    const room = createRoom(msg.mode, player);
+    const room = createRoom(msg.mode, player, msg.stage);
     ws.session = { code: room.code, playerId: player.id };
     log(room, `👋 ${player.name} أنشأ الغرفة بفريقه. شارك الرمز مع صديقك!`, `👋 ${player.name} created the room. Share the code with your friend!`);
     send(ws, { type: 'room_created', code: room.code, playerId: player.id, state: publicState(room) });
+    if (room.mode === 'solo') startBattle(room);
     return;
   }
   if (msg.type === 'join_room') {
@@ -603,14 +606,14 @@ function handleMessage(ws, raw) {
     if (room.phase !== 'finished') return fail(ws, 'المعركة لم تنتهِ بعد.');
     player.ready = true;
     log(room, `🔁 ${player.name} يريد مباراة أخرى!`, `🔁 ${player.name} wants a rematch!`);
-    if (room.players.length === 2 && room.players.every(p => p.ready)) startBattle(room);
+    if (room.mode === 'solo' || (room.players.length === 2 && room.players.every(p => p.ready))) startBattle(room);
     else broadcast(room);
     return;
   }
   if (msg.type === 'leave') {
     room.players = room.players.filter(p => p.id !== player.id);
     ws.session = {};
-    if (room.phase === 'battle') finishBattle(room, room.mode === 'coop' ? 'enemies' : (room.players[0] ? room.players[0].id : null));
+    if (room.phase === 'battle') finishBattle(room, (room.mode === 'coop' || room.mode === 'solo') ? 'enemies' : (room.players[0] ? room.players[0].id : null));
     else broadcast(room);
     return;
   }
@@ -632,13 +635,13 @@ function handleDisconnect(ws) {
   player.disconnectTimer = setTimeout(() => {
     if (player.connected) return;
     room.players = room.players.filter(p => p.id !== player.id);
-    if (room.phase === 'battle') finishBattle(room, room.mode === 'coop' ? 'enemies' : (room.players[0] ? room.players[0].id : null));
+    if (room.phase === 'battle') finishBattle(room, (room.mode === 'coop' || room.mode === 'solo') ? 'enemies' : (room.players[0] ? room.players[0].id : null));
     else broadcast(room);
   }, RECONNECT_GRACE_MS);
   if (player.disconnectTimer.unref) player.disconnectTimer.unref();
 }
 
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.ico': 'image/x-icon' };
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost');
   if (url.pathname === '/health') {
