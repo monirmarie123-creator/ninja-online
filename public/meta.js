@@ -198,7 +198,7 @@ const MetaUI = (() => {
         const locked = a.level < r.level;
         return `<div class="meta-card ${locked ? 'locked' : ''}"><div class="meta-icon">${r.icon}</div>
           <strong>${nm(r)}</strong><div class="sub">${locked ? `🔒 ${L('مستوى', 'Level')} ${r.level}` : L('مفتوحة', 'Unlocked')}</div>
-          ${npc ? `<p>${npc.icon} <strong>${nm(npc)}</strong><br>“${escapeHtml((lang === 'ar' ? npc.lines : npc.linesEn)[0])}”</p>
+          ${npc ? `<div class="npc-art">${ninjaSVG({ id: r.npc, name: npc.name, gender: ['coach','herbalist'].includes(r.npc) ? 'female' : 'male', element: 'wind', color: '#2a9d8f' }, 86)}</div><p>${npc.icon} <strong>${nm(npc)}</strong><br>“${escapeHtml((lang === 'ar' ? npc.lines : npc.linesEn)[0])}”</p>
           <button class="chip btn" data-npc="${r.npc}">${L('تحدث', 'Talk')}</button>` : ''}
         </div>`;
       }).join('')}</div>

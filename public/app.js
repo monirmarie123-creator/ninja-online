@@ -53,6 +53,12 @@ const T = {
   inviteHint: ['أرسل رابط الدعوة لصديقك، وعندما ينضم اضغطا «جاهز» معًا.', 'Send the invite link; when your friend joins, both press Ready.'],
   disconnected: ['📴 منقطع', '📴 Offline'], isReady: ['✅ جاهز', '✅ Ready'], notReady: ['⏳ بانتظار الجاهزية', '⏳ Not ready'],
   crit: ['نقدي!', 'CRIT!'], dodge: ['تفادى!', 'Dodged!'], seals: ['أختام اليد', 'Hand seals'],
+  splashTag: ['أساطير الشينوبي — قاتل مع أصدقائك أونلاين!', 'Legendary ninja battles with your friends, online!'],
+  play: ['▶️ العب الآن', '▶️ Play now'], loginBtn: ['👤 تسجيل الدخول / حساب', '👤 Log in / Account'],
+  guestBtn: ['🥷 العب كضيف', '🥷 Play as guest'], howBtn: ['❓ كيف تلعب؟', '❓ How to play'],
+  how1t: ['1) اصنع نينجاك', '1) Create your ninja'], how1: ['اختر الجنس والعنصر ولون الزي ورفيقين لفريقك.', 'Pick gender, element, outfit and 2 companions.'],
+  how2t: ['2) ادعُ صديقك', '2) Invite a friend'], how2: ['أنشئ غرفة أرينا أو مهمة مشتركة وشارك الرابط أو الرمز.', 'Create an arena or co-op room and share the link or code.'],
+  how3t: ['3) قاتل بالمهارات', '3) Fight with skills'], how3: ['أختام يد، شحن شاكرا بهالة، ألتميت وهجوم مشترك!', 'Hand seals, chakra aura charge, ultimates and combined attacks!'],
 };
 const t = k => (T[k] ? T[k][lang === 'ar' ? 0 : 1] : k);
 const elName = e => lang === 'ar' ? ELEMENTS[e].name : ELEMENTS[e].nameEn;
@@ -90,44 +96,139 @@ function renderProfileChip() {
 }
 
 // ---------- original manga SVG art with faces ----------
+// ---------- original manga SVG art: detailed faces, layered hair, cel shading ----------
+const ART_LOOKS = {
+  kaito: { hair: '#2b3a8f', skin: '#f2c49b', style: 'spiky', weapon: 'katana', accent: '#ffd60a' },
+  yuna:  { hair: '#274e6d', skin: '#f7d3ae', style: 'long', weapon: 'staff', accent: '#4cc9f0' },
+  goro:  { hair: '#4a2f1d', skin: '#d99a63', style: 'buzz', weapon: 'gauntlet', accent: '#f77f00', bulky: true },
+  hana:  { hair: '#8f1d2c', skin: '#f7d3ae', style: 'ponytail', weapon: 'fan', accent: '#ffb703' },
+  ren:   { hair: '#1d5c43', skin: '#eec39b', style: 'messy', weapon: 'kunai', accent: '#80ed99' },
+  saki:  { hair: '#4a2d7a', skin: '#f2c49b', style: 'bob', weapon: 'shield', accent: '#c77dff' },
+  minion:{ hair: '#23232e', skin: '#c9a17a', style: 'hood', weapon: 'kunai', accent: '#80ed99', mask: true },
+  elite: { hair: '#3d3d4d', skin: '#e8b98d', style: 'ponytail', weapon: 'katana', accent: '#adb5bd', mask: true },
+  boss:  { hair: '#1a1033', skin: '#d8b48f', style: 'wild', weapon: 'greatsword', accent: '#ef476f', boss: true },
+  elder: { hair: '#d8d8e0', skin: '#e8b98d', style: 'buzz', weapon: 'staff', accent: '#ffd60a' },
+  coach: { hair: '#7a2d1d', skin: '#f2c49b', style: 'ponytail', weapon: 'gauntlet', accent: '#ff8c42' },
+  herbalist: { hair: '#2d6a4f', skin: '#f7d3ae', style: 'long', weapon: 'fan', accent: '#80ed99' },
+  smith: { hair: '#33333d', skin: '#c98a5e', style: 'buzz', weapon: 'gauntlet', accent: '#f77f00', bulky: true },
+  merchant: { hair: '#5d4037', skin: '#d99a63', style: 'messy', weapon: 'kunai', accent: '#ffd60a' },
+  guardian: { hair: '#23232e', skin: '#b08968', style: 'hood', weapon: 'shield', accent: '#adb5bd', mask: true },
+  herald: { hair: '#8f1d2c', skin: '#f2c49b', style: 'spiky', weapon: 'fan', accent: '#ef476f' },
+};
 function ninjaSVG(p, size) {
+  const look = ART_LOOKS[p.id] || ART_LOOKS[p.key] || {};
   const female = p.gender === 'female';
-  const hair = female ? '#3b2d5c' : '#1d1d2b';
-  const skin = '#f2c49b';
+  const hair = look.hair || (female ? '#3b2d5c' : '#1d1d2b');
+  const skin = look.skin || '#f2c49b';
+  const skinShade = '#d99a63';
   const el = ELEMENTS[p.element] || ELEMENTS.fire;
   const ink = '#14142a';
-  const hairBack = female ? `<path d="M38 34 Q28 98 40 130 L58 130 Q50 80 54 44Z" fill="${hair}" stroke="${ink}" stroke-width="2.5"/><path d="M112 34 Q122 98 110 130 L92 130 Q100 80 96 44Z" fill="${hair}" stroke="${ink}" stroke-width="2.5"/>` : '';
-  const hairTop = female
-    ? `<path d="M42 46 Q44 12 75 10 Q106 12 108 46 Q96 28 84 38 Q78 24 66 36 Q52 26 42 46Z" fill="${hair}" stroke="${ink}" stroke-width="2.5"/>`
-    : `<path d="M40 48 L48 16 L60 34 L70 8 L80 32 L92 12 L98 36 L110 22 L108 50 Q92 33 75 35 Q56 33 40 48Z" fill="${hair}" stroke="${ink}" stroke-width="2.5"/>`;
+  const outfit = p.color || '#4361ee';
+  const accent = look.accent || el.color;
+  const style = look.style || (female ? 'long' : 'spiky');
+  const weapon = look.weapon || 'katana';
+  const mood = p.mood || (!p.alive && p.maxHp ? 'defeat' : 'determined');
+  const uid = 'g' + Math.abs([...String(p.id || p.name || 'n')].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) % 9973) + '_' + (size || 140);
+  const bulky = look.bulky ? 8 : 0;
+
+  const hairBack = (style === 'long' || style === 'ponytail' || style === 'wild')
+    ? `<path d="M40 30 Q24 92 34 138 L56 132 Q48 78 54 40Z" fill="${hair}" stroke="${ink}" stroke-width="2.6"/>
+       <path d="M110 30 Q126 92 116 138 L94 132 Q102 78 96 40Z" fill="${hair}" stroke="${ink}" stroke-width="2.6"/>
+       <path d="M38 60 Q34 100 40 130 M112 60 Q116 100 110 130" stroke="rgba(255,255,255,.28)" stroke-width="3" fill="none"/>`
+    : style === 'bob'
+    ? `<path d="M40 34 Q34 84 46 96 L58 88 Q50 60 54 40Z M110 34 Q116 84 104 96 L92 88 Q100 60 96 40Z" fill="${hair}" stroke="${ink}" stroke-width="2.6"/>`
+    : '';
+  const ponytail = style === 'ponytail'
+    ? `<path d="M104 22 Q138 40 130 104 Q126 128 112 138 Q122 84 96 40Z" fill="${hair}" stroke="${ink}" stroke-width="2.6"/>
+       <path d="M112 44 Q126 76 118 118" stroke="rgba(255,255,255,.3)" stroke-width="3.4" fill="none"/>` : '';
+  const hairTop = {
+    spiky: `<path d="M38 50 L44 14 L58 32 L66 4 L78 30 L90 8 L97 34 L112 16 L110 52 Q94 34 75 36 Q54 34 38 50Z" fill="${hair}" stroke="${ink}" stroke-width="2.6"/><path d="M58 32 L66 12 L74 30 M90 14 L94 32" stroke="rgba(255,255,255,.35)" stroke-width="3" fill="none"/>`,
+    messy: `<path d="M38 52 Q36 14 68 10 L62 26 L82 8 L84 26 L104 14 Q114 32 110 54 Q96 36 80 42 Q60 34 38 52Z" fill="${hair}" stroke="${ink}" stroke-width="2.6"/><path d="M52 30 Q66 20 82 26" stroke="rgba(255,255,255,.35)" stroke-width="3" fill="none"/>`,
+    buzz: `<path d="M42 48 Q44 16 75 14 Q106 16 108 48 Q92 32 75 33 Q57 32 42 48Z" fill="${hair}" stroke="${ink}" stroke-width="2.6"/>`,
+    long: `<path d="M40 50 Q40 10 75 8 Q110 10 110 50 Q98 28 85 40 Q79 22 66 38 Q50 26 40 50Z" fill="${hair}" stroke="${ink}" stroke-width="2.6"/><path d="M52 26 Q66 16 84 22" stroke="rgba(255,255,255,.4)" stroke-width="3.4" fill="none"/>`,
+    ponytail: `<path d="M40 50 Q42 10 78 9 Q108 12 109 48 Q96 28 82 39 Q74 22 62 37 Q48 27 40 50Z" fill="${hair}" stroke="${ink}" stroke-width="2.6"/><circle cx="104" cy="24" r="7" fill="${accent}" stroke="${ink}" stroke-width="2"/>`,
+    bob: `<path d="M39 54 Q38 10 75 9 Q112 10 111 54 Q98 30 84 41 Q76 24 64 39 Q49 28 39 54Z" fill="${hair}" stroke="${ink}" stroke-width="2.6"/><path d="M54 24 Q70 15 88 22" stroke="rgba(255,255,255,.4)" stroke-width="3.4" fill="none"/>`,
+    hood: `<path d="M34 62 Q30 8 75 6 Q120 8 116 62 L104 66 Q106 30 75 28 Q44 30 46 66Z" fill="${outfit}" stroke="${ink}" stroke-width="2.8"/>`,
+    wild: `<path d="M36 54 L30 12 L52 30 L58 2 L74 28 L88 0 L96 30 L116 10 L112 56 Q94 36 75 38 Q54 36 36 54Z" fill="${hair}" stroke="${ink}" stroke-width="2.8"/><path d="M58 30 L66 10 M88 8 L92 30" stroke="${accent}" stroke-width="3" fill="none" opacity=".7"/>`,
+  }[style] || '';
+  const horns = look.boss
+    ? `<path d="M44 34 Q24 22 22 2 Q40 8 50 24Z M106 34 Q126 22 128 2 Q110 8 100 24Z" fill="#e8dcc3" stroke="${ink}" stroke-width="2.6"/>` : '';
+  const cloak = look.boss
+    ? `<path d="M46 76 Q20 120 26 182 L58 182 Q50 120 56 84Z M104 76 Q130 120 124 182 L92 182 Q100 120 94 84Z" fill="#241047" stroke="${ink}" stroke-width="2.6"/>` : '';
+  const mask = look.mask
+    ? `<path d="M47 74 Q75 88 103 74 L100 96 Q75 106 50 96Z" fill="#2b2b3d" stroke="${ink}" stroke-width="2.4"/><path d="M52 82 L98 82" stroke="${accent}" stroke-width="2.4" opacity=".8"/>` : '';
+
+  const eyes = mood === 'defeat'
+    ? `<path d="M53 62 L67 74 M67 62 L53 74 M83 62 L97 74 M97 62 L83 74" stroke="${ink}" stroke-width="3.4" stroke-linecap="round"/>`
+    : mood === 'victory'
+    ? `<path d="M52 70 Q60 61 68 70 M82 70 Q90 61 98 70" stroke="${ink}" stroke-width="3.6" fill="none" stroke-linecap="round"/>`
+    : `<path d="M50 60 Q60 53 70 59 M80 59 Q90 53 100 60" stroke="#2b2b3a" stroke-width="3.6" fill="none" stroke-linecap="round"/>
+       <ellipse cx="60" cy="68" rx="6.4" ry="8" fill="#fff"/><ellipse cx="90" cy="68" rx="6.4" ry="8" fill="#fff"/>
+       <circle cx="60" cy="69.5" r="4.2" fill="url(#eye${uid})"/><circle cx="90" cy="69.5" r="4.2" fill="url(#eye${uid})"/>
+       <circle cx="60" cy="69.5" r="2" fill="${ink}"/><circle cx="90" cy="69.5" r="2" fill="${ink}"/>
+       <circle cx="62" cy="66.8" r="1.5" fill="#fff"/><circle cx="92" cy="66.8" r="1.5" fill="#fff"/>
+       <circle cx="57.8" cy="72" r=".9" fill="#fff" opacity=".85"/><circle cx="87.8" cy="72" r=".9" fill="#fff" opacity=".85"/>
+       <path d="M52 62 Q60 57 68 61 M82 61 Q90 57 98 62" stroke="${ink}" stroke-width="2.6" fill="none" stroke-linecap="round"/>`;
+  const mouth = look.mask ? '' : mood === 'defeat'
+    ? `<path d="M67 92 Q75 87 83 92" stroke="#8a5a3b" stroke-width="3" fill="none" stroke-linecap="round"/>`
+    : mood === 'victory'
+    ? `<path d="M64 86 Q75 97 86 86 Q75 92 64 86Z" fill="#fff" stroke="#8a5a3b" stroke-width="2.4"/>`
+    : female
+    ? `<path d="M66 87 Q75 94 84 87 Q75 99 66 87Z" fill="#d96c85" stroke="#a34a63" stroke-width="1.6"/>`
+    : `<path d="M65 88 Q75 93 85 88" stroke="#8a5a3b" stroke-width="3.2" fill="none" stroke-linecap="round"/>`;
+  const blush = female && !look.mask
+    ? `<ellipse cx="50" cy="81" rx="6" ry="3.6" fill="rgba(239,71,111,.42)"/><ellipse cx="100" cy="81" rx="6" ry="3.6" fill="rgba(239,71,111,.42)"/>` : '';
+  const scar = look.boss ? `<path d="M94 58 L88 82" stroke="#b5654d" stroke-width="2.6" stroke-linecap="round"/>` : '';
+
+  const weaponArt = {
+    katana: `<path d="M118 128 L148 88 L154 95 L128 138Z" fill="url(#blade${uid})" stroke="${ink}" stroke-width="2"/><path d="M124 130 L146 98" stroke="#fff" stroke-width="2" opacity=".8"/><rect x="110" y="124" width="16" height="7" rx="3" transform="rotate(-48 118 128)" fill="#5d4037" stroke="${ink}"/>`,
+    greatsword: `<path d="M116 132 L146 66 L156 74 L130 140Z" fill="url(#blade${uid})" stroke="${ink}" stroke-width="2.4"/><path d="M124 128 L144 82" stroke="${accent}" stroke-width="3" opacity=".85"/><rect x="108" y="128" width="18" height="8" rx="3" transform="rotate(-58 117 132)" fill="#3a0ca3" stroke="${ink}"/>`,
+    staff: `<rect x="122" y="52" width="6" height="126" rx="3" fill="#6d4c2f" stroke="${ink}" stroke-width="1.8"/><circle cx="125" cy="44" r="13" fill="url(#orb${uid})" stroke="${ink}" stroke-width="2.2"/><path d="M125 34 Q132 44 125 54 Q118 44 125 34Z" fill="#fff" opacity=".75"/>`,
+    fan: `<path d="M118 132 L96 92 Q124 76 146 96Z" fill="${accent}" stroke="${ink}" stroke-width="2.4"/><path d="M118 132 L104 94 M118 132 L122 88 M118 132 L140 98" stroke="${ink}" stroke-width="1.8" opacity=".55"/><circle cx="124" cy="104" r="6" fill="${el.color}"/>`,
+    kunai: `<path d="M120 126 L142 104 L148 112 L128 134Z" fill="url(#blade${uid})" stroke="${ink}" stroke-width="2"/><circle cx="117" cy="133" r="5" fill="none" stroke="${ink}" stroke-width="2.4"/>`,
+    gauntlet: `<circle cx="124" cy="130" r="15" fill="#8d99ae" stroke="${ink}" stroke-width="2.6"/><path d="M112 124 L136 124 M114 134 L134 134" stroke="${ink}" stroke-width="2.4"/><circle cx="124" cy="129" r="5" fill="${accent}"/>`,
+    shield: `<path d="M112 96 Q138 88 144 104 Q142 140 124 154 Q106 140 104 104 Q106 92 112 96Z" fill="url(#blade${uid})" stroke="${ink}" stroke-width="2.6"/><circle cx="124" cy="122" r="10" fill="${accent}" stroke="${ink}" stroke-width="2"/><path d="M124 104 L124 142 M108 122 L140 122" stroke="rgba(20,20,42,.45)" stroke-width="2.4"/>`,
+  }[weapon] || '';
+
   return `<svg width="${size || 140}" height="${(size || 140) * 1.27}" viewBox="0 0 150 190" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${escapeHtml(p.name || 'ninja')}">
-    ${hairBack}
-    <ellipse cx="75" cy="184" rx="44" ry="7" fill="rgba(0,0,0,.4)"/>
-    <path d="M52 118 L44 178 L66 178 L72 132 L80 178 L102 178 L96 118Z" fill="#23233d" stroke="${ink}" stroke-width="2.5"/>
-    <path d="M44 178 L66 178 L66 187 L39 187Z M80 178 L102 178 L109 187 L80 187Z" fill="${ink}"/>
-    <path d="M48 78 Q75 65 102 78 L98 124 Q75 135 52 124Z" fill="${p.color}" stroke="${ink}" stroke-width="3"/>
-    <path d="M48 78 L75 108 L102 78 L96 69 L75 94 L54 69Z" fill="rgba(255,255,255,.25)"/>
-    <path d="M60 92 L52 122 M90 92 L98 122" stroke="rgba(0,0,0,.25)" stroke-width="3"/>
-    <rect x="50" y="116" width="50" height="10" rx="4" fill="${ink}"/>
-    <circle cx="75" cy="121" r="6.5" fill="${el.color}" stroke="${ink}" stroke-width="2"/>
-    <path d="M50 84 Q29 104 34 133 L49 129 Q46 106 57 92Z" fill="${p.color}" stroke="${ink}" stroke-width="2.5"/>
-    <path d="M100 84 Q123 100 127 125 L112 131 Q106 106 94 92Z" fill="${p.color}" stroke="${ink}" stroke-width="2.5"/>
-    <circle cx="40" cy="137" r="8.5" fill="${skin}" stroke="${ink}" stroke-width="2"/><circle cx="121" cy="133" r="8.5" fill="${skin}" stroke="${ink}" stroke-width="2"/>
-    <path d="M119 129 L147 95 L153 101 L129 139Z" fill="#dfe7ee" stroke="${ink}" stroke-width="2"/><rect x="112" y="126" width="15" height="7" rx="3" transform="rotate(-42 119 129)" fill="#5d4037"/>
-    <circle cx="75" cy="52" r="31" fill="${skin}" stroke="${ink}" stroke-width="2.5"/>
-    ${hairTop}
-    <rect x="43" y="40" width="64" height="13" rx="6" fill="${p.color}" stroke="${ink}" stroke-width="2"/>
-    <rect x="62" y="41" width="26" height="11" rx="3" fill="#c0c8d8" stroke="${ink}"/>
-    <text x="75" y="50.5" text-anchor="middle" font-size="10">${el.icon}</text>
-    <path d="M52 62 Q60 56 68 61 M82 61 Q90 56 98 62" stroke="#2b2b3a" stroke-width="3.2" fill="none" stroke-linecap="round"/>
-    <ellipse cx="60" cy="68" rx="5.8" ry="7" fill="#fff"/><ellipse cx="90" cy="68" rx="5.8" ry="7" fill="#fff"/>
-    <circle cx="60" cy="69" r="3.6" fill="${el.color}"/><circle cx="90" cy="69" r="3.6" fill="${el.color}"/>
-    <circle cx="60" cy="69" r="1.8" fill="#14142a"/><circle cx="90" cy="69" r="1.8" fill="#14142a"/>
-    <circle cx="61.5" cy="67.3" r="1.3" fill="#fff"/><circle cx="91.5" cy="67.3" r="1.3" fill="#fff"/>
-    <path d="M75 70 L72 78 Q75 80.5 78 78" stroke="#c98a5e" stroke-width="2.4" fill="none" stroke-linecap="round"/>
-    ${female
-      ? '<path d="M66 86 Q75 93 84 86 Q75 97 66 86Z" fill="#d96c85"/><circle cx="52" cy="80" r="4.5" fill="rgba(239,71,111,.45)"/><circle cx="98" cy="80" r="4.5" fill="rgba(239,71,111,.45)"/>'
-      : '<path d="M66 87 Q75 92 84 87" stroke="#8a5a3b" stroke-width="3" fill="none" stroke-linecap="round"/>'}
+    <defs>
+      <linearGradient id="out${uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${outfit}"/><stop offset="1" stop-color="${ink}"/></linearGradient>
+      <linearGradient id="blade${uid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#c9d6e8"/><stop offset="1" stop-color="#8d99ae"/></linearGradient>
+      <radialGradient id="eye${uid}"><stop offset="0" stop-color="#ffffff"/><stop offset=".35" stop-color="${el.color}"/><stop offset="1" stop-color="${ink}"/></radialGradient>
+      <radialGradient id="orb${uid}"><stop offset="0" stop-color="#ffffff"/><stop offset=".45" stop-color="${el.color}"/><stop offset="1" stop-color="${ink}"/></radialGradient>
+    </defs>
+    ${cloak}${ponytail}${hairBack}
+    <ellipse cx="75" cy="185" rx="46" ry="7" fill="rgba(0,0,0,.42)"/>
+    <path d="M${50 - bulky} 116 L42 178 L66 178 L72 130 L80 178 L104 178 L${98 + bulky} 116Z" fill="#23233d" stroke="${ink}" stroke-width="2.6"/>
+    <path d="M58 126 L52 172 M92 126 L98 172" stroke="rgba(255,255,255,.22)" stroke-width="3"/>
+    <path d="M42 178 L66 178 L66 188 L36 188Z M80 178 L104 178 L112 188 L80 188Z" fill="${ink}"/>
+    <path d="M${46 - bulky} 76 Q75 62 ${104 + bulky} 76 L99 126 Q75 137 51 126Z" fill="url(#out${uid})" stroke="${ink}" stroke-width="3"/>
+    <path d="M46 76 L75 110 L104 76 L97 66 L75 95 L53 66Z" fill="rgba(255,255,255,.3)"/>
+    <path d="M53 66 L75 95 L75 126 L56 122Z" fill="rgba(0,0,0,.18)"/>
+    <path d="M58 94 L51 124 M92 94 L99 124" stroke="rgba(0,0,0,.3)" stroke-width="3"/>
+    ${look.bulky || look.boss ? `<path d="M52 84 Q75 76 98 84 L96 104 Q75 96 54 104Z" fill="#8d99ae" stroke="${ink}" stroke-width="2.4" opacity=".9"/><circle cx="75" cy="92" r="6" fill="${accent}" stroke="${ink}" stroke-width="2"/>` : ''}
+    <path d="M62 70 Q75 80 88 70 L84 62 Q75 68 66 62Z" fill="${accent}" stroke="${ink}" stroke-width="2"/>
+    <rect x="49" y="117" width="52" height="11" rx="4" fill="${ink}"/>
+    <rect x="86" y="118" width="13" height="16" rx="3" fill="#5d4037" stroke="${ink}" stroke-width="1.8"/>
+    <circle cx="75" cy="122" r="7" fill="${el.color}" stroke="${ink}" stroke-width="2"/>
+    <path d="M${48 - bulky} 82 Q26 104 32 136 L48 131 Q45 106 57 90Z" fill="url(#out${uid})" stroke="${ink}" stroke-width="2.6"/>
+    <path d="M${102 + bulky} 82 Q125 98 128 126 L112 132 Q107 106 94 90Z" fill="url(#out${uid})" stroke="${ink}" stroke-width="2.6"/>
+    <path d="M34 118 L49 114 L48 131 L33 134Z M111 114 L127 118 L126 133 L111 130Z" fill="${accent}" stroke="${ink}" stroke-width="1.8" opacity=".9"/>
+    <circle cx="39" cy="140" r="8.5" fill="${skin}" stroke="${ink}" stroke-width="2"/>
+    <circle cx="121" cy="133" r="8.5" fill="${skin}" stroke="${ink}" stroke-width="2"/>
+    ${weaponArt}
+    <ellipse cx="44" cy="58" rx="6" ry="9" fill="${skin}" stroke="${ink}" stroke-width="2"/>
+    <ellipse cx="106" cy="58" rx="6" ry="9" fill="${skin}" stroke="${ink}" stroke-width="2"/>
+    <path d="M45 44 Q46 88 62 98 Q75 104 88 98 Q104 88 105 44 Q104 18 75 17 Q46 18 45 44Z" fill="${skin}" stroke="${ink}" stroke-width="2.6"/>
+    <path d="M88 98 Q104 88 105 44 Q104 24 90 19 Q100 52 92 92Z" fill="${skinShade}" opacity=".45"/>
+    ${horns}${hairTop}
+    <path d="M42 40 L108 40 L106 54 L44 54Z" fill="${outfit}" stroke="${ink}" stroke-width="2.2"/>
+    <path d="M104 46 Q122 52 126 72 L116 76 Q112 58 102 52Z" fill="${outfit}" stroke="${ink}" stroke-width="2"/>
+    <rect x="61" y="41" width="28" height="12" rx="3" fill="url(#blade${uid})" stroke="${ink}"/>
+    <text x="75" y="51" text-anchor="middle" font-size="10">${el.icon}</text>
+    ${eyes}${scar}
+    <path d="M75 71 L72 80 Q75 82.5 78 80" stroke="#c98a5e" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+    ${blush}${mouth}${mask}
   </svg>`;
 }
 
@@ -280,7 +381,7 @@ function playerPayload() {
 }
 
 // ---------- screens ----------
-function show(id) { ['home', 'room', 'battle', 'skills', 'meta'].forEach(s => $('#screen-' + s).classList.toggle('hidden', s !== id)); }
+function show(id) { ['splash', 'home', 'room', 'battle', 'skills', 'meta'].forEach(s => { const el = $('#screen-' + s); if (el) el.classList.toggle('hidden', s !== id); }); document.body.classList.toggle('on-splash', id === 'splash'); }
 function toast(text) {
   const el = $('#toast'); el.textContent = text; el.classList.remove('hidden');
   clearTimeout(el._h); el._h = setTimeout(() => el.classList.add('hidden'), 3200);
@@ -288,7 +389,7 @@ function toast(text) {
 function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
 function render() {
-  if (!state) { show('home'); AudioFX.music('lobby'); return; }
+  if (!state) { if ($('#screen-splash').classList.contains('hidden')) show('home'); AudioFX.music('lobby'); return; }
   if (state.phase === 'lobby') { show('room'); AudioFX.music('lobby'); renderRoom(); }
   else { show('battle'); AudioFX.music(state.phase === 'battle' ? 'battle' : 'lobby'); renderBattle(); }
   if (state.phase === 'finished' && state.battleId && !profile.rewarded.includes(state.battleId)) {
@@ -331,7 +432,7 @@ function fighterHTML(f) {
   const statuses = (f.statuses || []).map(s => `<span title="${lang === 'ar' ? s.name : s.nameEn}">${s.icon}${s.turns}</span>`).join(' ');
   return `<div class="fighter ${f.isEnemy || f.side !== mySide() ? 'enemy' : ''} ${f.alive ? '' : 'dead'} ${state.turnFighterId === f.id ? 'active-turn' : ''}" data-fighter="${f.id}">
     <div class="aura" style="background:radial-gradient(circle, ${el.color}cc 0%, ${el.color}44 45%, transparent 70%)"></div>
-    <div class="art">${ninjaSVG(f, 122)}</div>
+    <div class="art">${ninjaSVG(Object.assign({}, f, { mood: !f.alive ? 'defeat' : (f.hp / f.maxHp <= 0.3 ? 'determined' : 'determined') }), 132)}</div>
     <div class="plate">
       <div class="fname">${f.icon ? f.icon + ' ' : ''}${escapeHtml(fName(f))}${f.id === myId ? ' (' + t('you') + ')' : ''}${f.defending ? ' 🛡️' : ''}${f.chargeBonus ? ' 💪' : ''}</div>
       <div class="status-row">${statuses}</div>
@@ -561,7 +662,17 @@ setInterval(() => {
 }, 200);
 
 // ---------- home wiring ----------
-function renderPreview() { $('#charPreview').innerHTML = ninjaSVG(profile, 170); }
+function renderPreview() {
+  $('#charPreview').innerHTML = ninjaSVG(profile, 186)
+    + `<div class="preview-name">${ELEMENTS[profile.element].icon} ${escapeHtml(profile.name || (lang === 'ar' ? 'نينجا جديد' : 'New Ninja'))}</div>`;
+  const hero = $('#splashHero');
+  if (hero) {
+    const comps = profile.team.map(id => COMPANIONS.find(c => c.id === id)).filter(Boolean);
+    hero.innerHTML = (comps[0] ? `<div class="hero-side">${ninjaSVG(comps[0], 118)}</div>` : '')
+      + `<div class="hero-main">${ninjaSVG(profile, 196)}</div>`
+      + (comps[1] ? `<div class="hero-side">${ninjaSVG(comps[1], 118)}</div>` : '');
+  }
+}
 function buildPickers() {
   $('#nameInput').value = profile.name || '';
   document.querySelectorAll('#genderRow .pick').forEach(b => {
@@ -647,6 +758,7 @@ function init() {
   $('#sfxVol').oninput = e => { AudioFX.sfxVol = e.target.value / 100; localStorage.setItem('shinobi-sfx-vol', String(AudioFX.sfxVol)); AudioFX.ensure(); AudioFX.applyVolumes(); AudioFX.sfx('tap'); };
   $('#muteCheck').onchange = e => { AudioFX.ensure(); AudioFX.setMuted(e.target.checked); };
   document.body.addEventListener('pointerdown', () => { AudioFX.ensure(); AudioFX.music(state && state.phase === 'battle' ? 'battle' : 'lobby'); }, { once: true });
+  $('#nameInput').addEventListener('input', e => { profile.name = e.target.value.trim(); renderPreview(); saveProfile(); });
   $('#createArenaBtn').onclick = () => createRoom('arena');
   $('#createCoopBtn').onclick = () => createRoom('coop');
   $('#joinBtn').onclick = () => joinRoom($('#joinCodeInput').value);
@@ -671,7 +783,13 @@ function init() {
     $('#joinCodeInput').value = roomParam.toUpperCase();
     toast(lang === 'ar' ? '👋 وصلتك دعوة! اختر فريقك ثم اضغط «انضم برمز».' : '👋 You have an invite! Pick your team, then Join.');
   }
-  show('home');
+  const enterVillage = () => { AudioFX.ensure(); AudioFX.sfx('win'); show('home'); AudioFX.music('lobby'); };
+  $('#playBtn').onclick = enterVillage;
+  $('#guestBtn').onclick = enterVillage;
+  $('#splashLoginBtn').onclick = () => { AudioFX.ensure(); AudioFX.sfx('tap'); if (window.MetaUI) MetaUI.open('account'); };
+  $('#howBtn').onclick = () => { AudioFX.ensure(); AudioFX.sfx('tap'); $('#howCards').classList.toggle('hidden'); };
+  renderPreview();
+  show('splash');
   AudioFX.music('lobby');
 }
 function leaveRoom() {
