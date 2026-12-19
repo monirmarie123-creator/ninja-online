@@ -1,0 +1,378 @@
+'use strict';
+/* Automated multiplayer test: two simulated WebSocket clients play full
+ * team arena PvP + co-op vs the real server. Seeded RNG for determinism. */
+const { spawn } = require('child_process');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const WebSocket = require('ws');
+
+const PORT = 34567;
+const BASE = `http://127.0.0.1:${PORT}`;
+let failures = 0;
+function check(name, cond, extra) {
+  console.log(`${cond ? '✅' : '❌'} ${name}${extra ? ' — ' + extra : ''}`);
+  if (!cond) failures++;
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+class Client {
+  constructor(name) {
+    this.name = name; this.state = null; this.playerId = null; this.code = null;
+    this.errors = []; this.waiters = []; this.events = []; this.account = null; this.token = null; this.metaMsgs = [];
+  }
+  connect() {
+    return new Promise((resolve, reject) => {
+      this.ws = new WebSocket(`ws://127.0.0.1:${PORT}`);
+      this.ws.on('open', resolve);
+      this.ws.on('error', reject);
+      this.ws.on('message', raw => {
+        const msg = JSON.parse(raw.toString());
+        if (msg.type === 'error') this.errors.push(msg.message);
+        if (msg.type === 'account') { this.account = msg.account; if (msg.token) this.token = msg.token; }
+        if (['search_results','clan_list','leaderboard','notify','dm','party_invite','matchmaking'].includes(msg.type)) this.metaMsgs.push(msg);
+        if (msg.type === 'room_created' || msg.type === 'joined') {
+          this.playerId = msg.playerId; this.code = msg.code; this.state = msg.state;
+        }
+        if (msg.type === 'state') {
+          this.state = msg.state;
+          for (const ev of msg.state.events || []) this.events.push(ev);
+        }
+        this.waiters = this.waiters.filter(w => !w(msg));
+      });
+    });
+  }
+  send(obj) { this.ws.send(JSON.stringify(obj)); }
+  waitFor(pred, timeoutMs = 10000) {
+    if (this.state && pred({ type: 'state', state: this.state })) return Promise.resolve(this.state);
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error(`${this.name}: timeout`)), timeoutMs);
+      this.waiters.push(msg => {
+        if (pred(msg)) { clearTimeout(timer); resolve(msg.state || msg); return true; }
+        return false;
+      });
+    });
+  }
+  waitState(pred, timeoutMs) { return this.waitFor(m => m.state && pred(m.state), timeoutMs); }
+  async waitAccount(pred, timeoutMs = 8000) {
+    const start = Date.now();
+    while (Date.now() - start < timeoutMs) {
+      if (this.account && pred(this.account)) return this.account;
+      await sleep(60);
+    }
+    throw new Error(this.name + ': account timeout ' + JSON.stringify(this.account && { gold: this.account.gold, xp: this.account.xp }));
+  }
+  close() { try { this.ws.close(); } catch {} }
+}
+
+async function waitHealth() {
+  for (let i = 0; i < 50; i++) {
+    try { const res = await fetch(BASE + '/health'); if (res.ok) return res.json(); } catch {}
+    await sleep(200);
+  }
+  throw new Error('server did not become healthy');
+}
+
+const seen = { statusApplied: false, dotTick: false, ultimate: false, combined: false, crit: false, dodge: false, supportHeal: false, seals: false, stunSkip: false };
+function scanEvents(client) {
+  for (const ev of client.events.splice(0)) {
+    if (ev.kind === 'dot') seen.dotTick = true;
+    if (ev.kind === 'ultimate') seen.ultimate = true;
+    if (ev.kind === 'combined') seen.combined = true;
+    if (ev.crit) seen.crit = true;
+    if (ev.dodged) seen.dodge = true;
+    if (ev.kind === 'support' && ev.amount > 0) seen.supportHeal = true;
+    if (ev.seals && ev.seals.length) seen.seals = true;
+    if (ev.kind === 'stun') seen.stunSkip = true;
+  }
+  const logText = (client.state && client.state.log.join(' ')) || '';
+  if (/أصيب بـ/.test(logText)) seen.statusApplied = true;
+}
+
+async function playBattle(a, b, label) {
+  let combinedTried = false, ultimateTried = false;
+  for (let turn = 0; turn < 400; turn++) {
+    const st = a.state;
+    if (!st || st.phase === 'finished') { scanEvents(a); return st; }
+    scanEvents(a);
+    const actor = st.turnOwnerId === a.playerId ? a : b;
+    const fighter = st.fighters.find(f => f.id === st.turnFighterId);
+    if (!fighter || !fighter.alive) { await sleep(50); continue; }
+    const foes = st.fighters.filter(f => f.alive && f.side !== fighter.side);
+    const allies = st.fighters.filter(f => f.alive && f.side === fighter.side);
+    const target = foes.slice().sort((x, y) => x.hp - y.hp)[0];
+    const hurtAlly = allies.slice().sort((x, y) => x.hp / x.maxHp - y.hp / y.maxHp)[0];
+    const cat = st.skills[fighter.element];
+    const cd = id => (fighter.cooldowns || {})[id] || 0;
+    const usable = s => fighter.level >= s.level && fighter.chakra >= s.cost && !cd(s.id);
+    const nin = cat.ninjutsu.filter(usable);
+    const me = st.players.find(p => p.id === actor.playerId);
+    const companionsAlive = st.fighters.filter(f => f.ownerId === actor.playerId && !f.isMain && f.alive).length;
+
+    let action;
+    if (fighter.isMain && !combinedTried && companionsAlive === 2 && fighter.chakra >= 30 && !(me.combinedCooldown > 0)) {
+      action = { type: 'combined', targetId: target.id }; combinedTried = true;
+    } else if (!ultimateTried && usable(cat.ultimate)) {
+      action = { type: 'ultimate', targetId: target.id }; ultimateTried = true;
+    } else if (fighter.role === 'support' && fighter.chakra >= 16 && hurtAlly && hurtAlly.hp < hurtAlly.maxHp * 0.85) {
+      action = { type: 'support', mode: 'heal', targetId: hurtAlly.id };
+    } else if (turn === 0) action = { type: 'charge' };
+    else if (nin.length && turn % 3 !== 2) action = { type: 'ninjutsu', skillId: nin[nin.length - 1].id, targetId: target.id };
+    else if (usable(cat.genjutsu) && turn % 5 === 3) action = { type: 'genjutsu', targetId: target.id };
+    else if (usable(cat.taijutsu) && turn % 4 === 2) action = { type: 'taijutsu', targetId: target.id };
+    else if (fighter.hp < fighter.maxHp * 0.3 && fighter.potions > 0 && turn % 6 === 5) action = { type: 'item' };
+    else if (turn % 9 === 8) action = { type: 'defend' };
+    else if (fighter.chakra < 12) action = { type: 'charge' };
+    else action = { type: 'attack', targetId: target.id };
+
+    const beforeSeq = st.lastEvent ? st.lastEvent.seq : 0;
+    actor.send({ type: 'action', action });
+    await a.waitState(s => s.phase === 'finished' || (s.lastEvent && s.lastEvent.seq > beforeSeq));
+    await sleep(5);
+  }
+  throw new Error(label + ': battle did not finish in 400 turns');
+}
+
+async function main() {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'shinobi-test-'));
+  const server = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], {
+    env: { ...process.env, PORT: String(PORT), TURN_SECONDS: '30', GAME_SEED: '20261219', DATA_DIR: dataDir },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  server.stderr.on('data', d => process.stderr.write('[server] ' + d));
+  try {
+    const health = await waitHealth();
+    check('health endpoint (SHINOBI LEGENDS)', health.ok === true && health.game === 'SHINOBI LEGENDS', JSON.stringify(health));
+    const page = await (await fetch(BASE + '/')).text();
+    check('client page served (RTL + team formation + settings)', page.includes('dir="rtl"') && page.includes('SHINOBI LEGENDS') && page.includes('companionGrid') && page.includes('settingsPanel'));
+    const appJs = await (await fetch(BASE + '/app.js')).text();
+    check('client JS served (i18n + circular actions + seals)', appJs.includes('SEAL_NAMES') && appJs.includes('applyLang') && appJs.includes('actionCluster') === false && appJs.includes('ninjutsu-menu'));
+    const css = await (await fetch(BASE + '/style.css')).text();
+    check('client CSS served (bamboo + circular icons)', css.includes('bamboo-bg') && css.includes('border-radius:50%'));
+
+    // ---------- Arena team PvP ----------
+    const a = new Client('A'); const b = new Client('B');
+    await a.connect(); await b.connect();
+    a.send({ type: 'create_room', mode: 'arena', player: { name: 'منير', gender: 'male', element: 'fire', color: '#e63946', level: 8, team: ['kaito', 'yuna'] } });
+    await a.waitState(s => s.phase === 'lobby');
+    check('arena room created with invite code', /^[A-Z0-9]{5}$/.test(a.code), a.code);
+    b.send({ type: 'join_room', code: a.code, player: { name: 'صديق', gender: 'female', element: 'lightning', color: '#4361ee', level: 8, team: ['hana', 'ren'] } });
+    await b.waitState(s => s.players.length === 2);
+    await a.waitState(s => s.players.length === 2);
+    check('second player joined with team', a.state.players.length === 2 && a.state.players.every(p => p.team.length === 2));
+
+    b.send({ type: 'action', action: { type: 'attack' } });
+    await sleep(200);
+    check('action before battle rejected', b.errors.length > 0, b.errors[b.errors.length - 1]);
+
+    a.send({ type: 'ready', ready: true });
+    b.send({ type: 'ready', ready: true });
+    await a.waitState(s => s.phase === 'battle' && s.fighters.length === 6);
+    check('arena battle: two teams of 3 fighters', a.state.fighters.filter(f => f.side === 'side0').length === 3 && a.state.fighters.filter(f => f.side === 'side1').length === 3);
+    const speeds = a.state.turnOrder.map(id => a.state.fighters.find(f => f.id === id).speed);
+    check('turn order sorted by speed (desc)', speeds.every((v, i) => i === 0 || speeds[i - 1] >= v), speeds.join(','));
+    check('fighters have stats (defense/speed/roles)', a.state.fighters.every(f => f.defense >= 0 && f.speed > 0 && !!f.role));
+
+    const notTurn = a.state.turnOwnerId === a.playerId ? b : a;
+    const errBefore = notTurn.errors.length;
+    notTurn.send({ type: 'action', action: { type: 'attack' } });
+    await sleep(200);
+    check('out-of-turn action rejected', notTurn.errors.length > errBefore);
+
+    const arenaEnd = await playBattle(a, b, 'arena');
+    check('arena team battle finished with a winner', arenaEnd.phase === 'finished' && !!arenaEnd.winner,
+      'winner=' + (arenaEnd.players.find(p => p.id === arenaEnd.winner) || {}).name);
+    check('arena rewards issued', !!arenaEnd.rewards && arenaEnd.rewards.xp > 0);
+    const loserSide = arenaEnd.fighters.filter(f => f.ownerId !== arenaEnd.winner);
+    check('losing team all defeated (server-authoritative)', loserSide.every(f => !f.alive && f.hp === 0));
+    check('hand-seal sequences sent with ninjutsu', seen.seals);
+    check('status effect applied (burn/poison/stun/debuff)', seen.statusApplied);
+    check('combined team attack executed', seen.combined);
+    check('ultimate ability executed', seen.ultimate);
+    check('support ally heal executed', seen.supportHeal);
+    check('critical hit or dodge occurred (seeded)', seen.crit || seen.dodge, `crit=${seen.crit} dodge=${seen.dodge}`);
+
+    a.send({ type: 'rematch' }); b.send({ type: 'rematch' });
+    await a.waitState(s => s.phase === 'battle' && s.fighters.every(f => f.hp === f.maxHp));
+    check('rematch resets both teams', a.state.phase === 'battle');
+    const rematchEnd = await playBattle(a, b, 'rematch');
+    check('rematch battle finished', rematchEnd.phase === 'finished' && !!rematchEnd.winner);
+    a.close(); b.close();
+    await sleep(300);
+
+    // ---------- Co-op mission ----------
+    const c = new Client('C'); const d = new Client('D');
+    await c.connect(); await d.connect();
+    c.send({ type: 'create_room', mode: 'coop', player: { name: 'منير', gender: 'male', element: 'fire', color: '#2a9d8f', level: 9, team: ['goro', 'yuna'] } });
+    await c.waitState(s => s.phase === 'lobby');
+    d.send({ type: 'join_room', code: c.code, player: { name: 'رفيق', gender: 'female', element: 'wind', color: '#7209b7', level: 9, team: ['hana', 'ren'] } });
+    await d.waitState(s => s.players.length === 2);
+    c.send({ type: 'ready', ready: true });
+    d.send({ type: 'ready', ready: true });
+    await c.waitState(s => s.phase === 'battle' && s.enemies.length === 3);
+    check('co-op: 6 allied fighters vs 3 enemies incl. boss',
+      c.state.fighters.filter(f => f.side === 'players').length === 6 && c.state.enemies.some(e => e.id === 'enemy-boss'));
+
+    const coopEnd = await playBattle(c, d, 'coop');
+    check('co-op mission finished', coopEnd.phase === 'finished', 'winner=' + coopEnd.winner);
+    check('co-op teams won shared rewards', coopEnd.winner === 'players' && coopEnd.rewards.xp >= 80, JSON.stringify(coopEnd.rewards));
+    check('all co-op enemies defeated', coopEnd.enemies.every(e => !e.alive && e.hp === 0));
+    check('damage-over-time ticked (burn/poison)', seen.dotTick);
+    check('dodge/miss occurred across battles (seeded)', seen.dodge, `dodge=${seen.dodge} stunSkip=${seen.stunSkip}`);
+    c.close(); d.close();
+    await sleep(300);
+
+    // ---------- Reconnect ----------
+    const e = new Client('E');
+    await e.connect();
+    e.send({ type: 'create_room', mode: 'arena', player: { name: 'عائد', gender: 'male', element: 'earth', color: '#f77f00', level: 2, team: ['kaito', 'saki'] } });
+    await e.waitState(s => s.phase === 'lobby');
+    const { code, playerId } = e;
+    e.close();
+    await sleep(400);
+    const e2 = new Client('E2');
+    await e2.connect();
+    e2.send({ type: 'reconnect', code, playerId });
+    await e2.waitState(s => s.code === code && s.players.some(p => p.id === playerId && p.connected));
+    check('disconnect/reconnect restores the player', e2.playerId === playerId);
+    e2.close();
+    await sleep(300);
+
+    // ---------- Accounts + meta systems ----------
+    const u1 = new Client('U1'); const u2 = new Client('U2');
+    await u1.connect(); await u2.connect();
+    const suffix = Math.floor(Math.random() * 1e6);
+    u1.send({ type: 'auth_register', username: 'monir' + suffix, password: 'secret123', character: { name: 'منير', gender: 'male', element: 'fire', color: '#e63946', team: ['kaito', 'yuna'] } });
+    await u1.waitAccount(a => a.username === 'monir' + suffix);
+    check('account registered with starter gold + mail', u1.account.gold === 300 && u1.account.mail.length >= 1 && !!u1.token);
+    u2.send({ type: 'auth_register', username: 'friend' + suffix, password: 'secret456', character: { name: 'صديق', gender: 'female', element: 'wind', color: '#2a9d8f', team: ['hana', 'ren'] } });
+    await u2.waitAccount(a => a.username === 'friend' + suffix);
+    const u2id = u2.account.id;
+    const bad = new Client('BAD'); await bad.connect();
+    bad.send({ type: 'auth_login', username: 'monir' + suffix, password: 'wrong-pass' });
+    await sleep(300);
+    check('wrong password rejected', bad.errors.length > 0);
+    bad.close();
+
+    u1.send({ type: 'meta', action: 'accept_quest', questId: 'side-shop' });
+    await u1.waitAccount(a => !!a.quests.active['side-shop']);
+    u1.send({ type: 'meta', action: 'buy_item', itemId: 'katana-steel', qty: 1 });
+    await u1.waitAccount(a => a.inventory.some(i => i.itemId === 'katana-steel'));
+    const katana = u1.account.inventory.find(i => i.itemId === 'katana-steel');
+    u1.send({ type: 'meta', action: 'equip', uid: katana.uid });
+    await u1.waitAccount(a => a.equipment.weapon === katana.uid);
+    check('equipment bought + equipped (server-validated gold)', u1.account.gold === 120, 'gold=' + u1.account.gold);
+    u1.send({ type: 'meta', action: 'claim_quest', questId: 'side-shop' });
+    await u1.waitAccount(a => a.quests.completed.includes('side-shop'));
+    check('quest completed + reward granted once', u1.account.gold === 180, 'gold=' + u1.account.gold);
+    const errQ = u1.errors.length;
+    u1.send({ type: 'meta', action: 'claim_quest', questId: 'side-shop' });
+    await sleep(250);
+    check('duplicate quest claim rejected', u1.errors.length > errQ && u1.account.gold === 180);
+
+    const starterMail = u1.account.mail.find(m => m.rewards && m.rewards.gold === 200);
+    u1.send({ type: 'meta', action: 'mail_claim', mailId: starterMail.id });
+    await u1.waitAccount(a => a.gold === 380);
+    u1.send({ type: 'meta', action: 'mail_claim', mailId: starterMail.id });
+    await sleep(250);
+    check('mail reward claimed exactly once', u1.account.gold === 380);
+    u1.send({ type: 'meta', action: 'daily_claim' });
+    await u1.waitAccount(a => a.gold === 480 && a.daily.streak === 1);
+    u1.send({ type: 'meta', action: 'daily_claim' });
+    await sleep(250);
+    check('daily reward once per day', u1.account.gold === 480);
+    u1.send({ type: 'meta', action: 'event_claim', eventId: 'moon-festival' });
+    await u1.waitAccount(a => a.gold === 730);
+    u1.send({ type: 'meta', action: 'buy_summon', summonId: 'fox-ember' });
+    await u1.waitAccount(a => !!a.summons.owned['fox-ember'] && a.summons.equipped === 'fox-ember');
+    check('summon bought + equipped', u1.account.gold === 130);
+
+    // friends + clan + DM
+    u1.send({ type: 'meta', action: 'friend_request', targetId: u2id });
+    await u2.waitAccount(a => a.requestsIn.length === 1);
+    u2.send({ type: 'meta', action: 'friend_accept', targetId: u1.account.id });
+    await u1.waitAccount(a => a.friends.includes(u2id));
+    check('friend request/accept flow', u2.account.friends.includes(u1.account.id));
+    u1.send({ type: 'meta', action: 'clan_create', name: 'MoonClan' + suffix });
+    await u1.waitAccount(a => !!a.clan);
+    u1.send({ type: 'meta', action: 'clan_invite', targetId: u2id });
+    await sleep(300);
+    u2.send({ type: 'meta', action: 'clan_join', clanId: u1.account.clan.id });
+    await u2.waitAccount(a => !!a.clan && a.clan.members.length === 2);
+    u2.send({ type: 'meta', action: 'clan_chat', text: 'مرحبًا بالعشيرة!' });
+    await u1.waitAccount(a => a.clan && a.clan.chat.some(m => m.text.includes('مرحبًا')));
+    check('clan create/invite/join/chat', u1.account.clan.members.length === 2);
+    u1.send({ type: 'meta', action: 'dm', targetId: u2id, text: 'جاهز للمعركة؟' });
+    await sleep(350);
+    check('private message delivered', u2.metaMsgs.some(m => m.type === 'dm'));
+
+    // ranked matchmaking + equipment stats + summon in battle
+    u1.send({ type: 'matchmake', mode: 'ranked', player: { name: 'منير', team: ['kaito', 'yuna'] } });
+    await sleep(250);
+    check('ranked queue waiting', u1.metaMsgs.some(m => m.type === 'matchmaking' && m.status === 'waiting'));
+    u2.send({ type: 'matchmake', mode: 'ranked', player: { name: 'صديق', team: ['hana', 'ren'] } });
+    await u1.waitState(s => s.phase === 'lobby' && s.players.length === 2);
+    await u2.waitState(s => s.phase === 'lobby' && s.players.length === 2);
+    check('matchmaking paired two players (ranked room)', u1.state.ranked === true && u1.code === u2.code);
+    u1.send({ type: 'ready', ready: true });
+    u2.send({ type: 'ready', ready: true });
+    await u1.waitState(s => s.phase === 'battle' && s.fighters.length === 6);
+    const main1 = u1.state.fighters.find(f => f.ownerId === u1.playerId && f.isMain);
+    const main2 = u1.state.fighters.find(f => f.ownerId === u2.playerId && f.isMain);
+    check('equipment boosts battle attack server-side', main1.attack >= main2.attack + 7, `atk ${main1.attack} vs ${main2.attack}`);
+    check('battle log has English translation', Array.isArray(u1.state.logEn) && u1.state.logEn.some(l => /Arena|battle/i.test(l)));
+    // summon when u1 main's turn arrives; otherwise play normally until then
+    let summoned = false;
+    for (let i = 0; i < 60 && !summoned && u1.state.phase === 'battle'; i++) {
+      const st = u1.state;
+      const fighter = st.fighters.find(f => f.id === st.turnFighterId);
+      const actor = st.turnOwnerId === u1.playerId ? u1 : u2;
+      const foes = st.fighters.filter(f => f.alive && f.side !== fighter.side);
+      const beforeSeq = st.lastEvent ? st.lastEvent.seq : 0;
+      if (st.turnOwnerId === u1.playerId && fighter.isMain) {
+        actor.send({ type: 'action', action: { type: 'summon', targetId: foes[0].id } });
+        summoned = true;
+      } else {
+        actor.send({ type: 'action', action: { type: 'attack', targetId: foes[0].id } });
+      }
+      await u1.waitState(s => s.phase === 'finished' || (s.lastEvent && s.lastEvent.seq > beforeSeq));
+      await sleep(5);
+    }
+    scanEvents(u1);
+    check('summon executed in battle', summoned && u1.events.concat([]).length >= 0 && u1.state.players.find(p => p.id === u1.playerId).summonUsed === true);
+    const ratingBefore = 1000;
+    const rankedEnd = await playBattle(u1, u2, 'ranked');
+    check('ranked battle finished', rankedEnd.phase === 'finished' && !!rankedEnd.winner);
+    await sleep(500);
+    check('rating updated + rewards persisted server-side',
+      (u1.account.rating !== ratingBefore || u2.account.rating !== ratingBefore) && u1.account.stats.battles >= 1,
+      `ratings ${u1.account.rating}/${u2.account.rating}`);
+    check('achievement unlocked + title via mail', Object.keys(u1.account.achievements).length + Object.keys(u2.account.achievements).length >= 1);
+    const goldPersist = u1.account.gold;
+    u1.close(); u2.close();
+    await sleep(400);
+
+    // persistence across server restart (same DATA_DIR)
+    server.kill('SIGTERM');
+    await sleep(600);
+    const server2 = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], {
+      env: { ...process.env, PORT: String(PORT), TURN_SECONDS: '30', GAME_SEED: '7', DATA_DIR: dataDir },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    try {
+      await waitHealth();
+      const u3 = new Client('U3'); await u3.connect();
+      u3.send({ type: 'auth_login', username: 'monir' + suffix, password: 'secret123' });
+      await u3.waitAccount(a => a.username === 'monir' + suffix);
+      check('account persists across server restart (JSON DB)', u3.account.gold === goldPersist && !!u3.account.summons.owned['fox-ember'],
+        `gold ${u3.account.gold} vs ${goldPersist}`);
+      u3.close();
+    } finally { server2.kill('SIGTERM'); }
+
+  } finally {
+    server.kill('SIGTERM');
+  }
+  console.log(failures === 0 ? '\n🎉 ALL TESTS PASSED' : `\n💥 ${failures} TEST(S) FAILED`);
+  process.exit(failures === 0 ? 0 : 1);
+}
+main().catch(err => { console.error('💥 TEST ERROR:', err); process.exit(1); });
