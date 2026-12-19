@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>SHINOBI LEGENDS 🥷</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="rotateHint">📱 دوّر هاتفك للوضع الأفقي لتجربة أفضل</div>
+
+<header id="topbar">
+  <div class="logo">🥷 SHINOBI LEGENDS</div>
+  <div id="profileChip" class="chip hidden"></div>
+  <button id="langBtn" class="chip btn">🌐 English</button>
+  <button id="settingsBtn" class="chip btn">⚙️</button>
+  <button id="soundBtn" class="chip btn">🔊</button>
+</header>
+
+<div id="settingsPanel" class="hidden">
+  <h3 data-i18n="settings">الإعدادات</h3>
+  <label><span data-i18n="musicVol">حجم الموسيقى</span>
+    <input type="range" id="musicVol" min="0" max="100" value="70"></label>
+  <label><span data-i18n="sfxVol">حجم المؤثرات</span>
+    <input type="range" id="sfxVol" min="0" max="100" value="90"></label>
+  <label class="check"><input type="checkbox" id="muteCheck"> <span data-i18n="mute">كتم الصوت</span></label>
+  <label><span id="qualityLabel">جودة الرسوم</span>
+    <select id="qualitySel"><option value="high">عالية / High</option><option value="medium">متوسطة / Medium</option><option value="low">منخفضة / Low</option></select></label>
+  <label class="check"><input type="checkbox" id="animCheck" checked> <span id="animLabel">الحركات والمؤثرات</span></label>
+  <label class="check"><input type="checkbox" id="notifCheck" checked> <span id="notifLabel">الإشعارات</span></label>
+  <button id="settingsClose" class="big ghost" data-i18n="close">إغلاق</button>
+</div>
+
+<main>
+  <section id="screen-home" class="screen">
+    <div class="panel wide">
+      <h1 data-i18n="village">قرية ضوء القمر 🌙</h1>
+      <p class="sub" data-i18n="homeSub">اصنع النينجا الخاص بك، اختر رفيقين لفريقك، ثم تحدَّ صديقك أو قاتلا معًا!</p>
+      <div class="create-grid">
+        <div class="preview" id="charPreview"></div>
+        <div class="form">
+          <label><span data-i18n="ninjaName">اسم النينجا</span>
+            <input id="nameInput" maxlength="16" placeholder="مثال: منير" autocomplete="off">
+          </label>
+          <label data-i18n="gender">الجنس</label>
+          <div class="row" id="genderRow">
+            <button class="pick selected" data-gender="male">♂️ <span data-i18n="male">ذكر</span></button>
+            <button class="pick" data-gender="female">♀️ <span data-i18n="female">أنثى</span></button>
+          </div>
+          <label data-i18n="element">العنصر</label>
+          <div class="row wrap" id="elementRow"></div>
+          <label data-i18n="outfit">لون الزي</label>
+          <div class="row wrap" id="colorRow"></div>
+        </div>
+      </div>
+      <h2 data-i18n="teamTitle">👥 فريقك: اختر رفيقين</h2>
+      <div id="companionGrid"></div>
+      <div class="actions">
+        <button id="createArenaBtn" class="big primary" data-i18n="createArena">⚔️ إنشاء غرفة أرينا (فريق ضد فريق)</button>
+        <button id="createCoopBtn" class="big coop" data-i18n="createCoop">🤝 إنشاء مهمة مشتركة (مع صديق)</button>
+      </div>
+      <div class="join-row">
+        <input id="joinCodeInput" maxlength="5" placeholder="رمز الغرفة" autocomplete="off">
+        <button id="joinBtn" class="big" data-i18n="join">🚪 انضم برمز</button>
+        <button id="skillTreeBtn" class="big ghost" data-i18n="skillTree">🌳 شجرة المهارات</button>
+      </div>
+      <div class="meta-nav" id="metaNav"></div>
+      <p id="homeError" class="error"></p>
+      <p class="hint" data-i18n="homeHint">شارك رابط الدعوة أو رمز الغرفة مع صديقك لينضم إليك مباشرة.</p>
+    </div>
+  </section>
+
+  <section id="screen-room" class="screen hidden">
+    <div class="panel wide">
+      <h1 id="roomTitle">غرفة الانتظار</h1>
+      <div class="invite">
+        <div><span data-i18n="roomCode">رمز الغرفة</span>: <strong id="roomCode" class="code"></strong></div>
+        <button id="copyInviteBtn" class="chip btn" data-i18n="copyInvite">🔗 نسخ رابط الدعوة</button>
+        <button id="shareInviteBtn" class="chip btn" data-i18n="share">📤 مشاركة</button>
+      </div>
+      <div id="roomPlayers" class="versus"></div>
+      <p id="roomStatus" class="sub"></p>
+      <div class="actions">
+        <button id="readyBtn" class="big primary">✅ أنا جاهز!</button>
+        <button id="leaveBtn" class="big ghost" data-i18n="leave">🚪 مغادرة الغرفة</button>
+      </div>
+      <div id="roomLog" class="log"></div>
+    </div>
+  </section>
+
+  <section id="screen-battle" class="screen hidden">
+    <div id="stage">
+      <div class="bamboo-bg" aria-hidden="true"></div>
+      <div id="turnOrderStrip"></div>
+      <div id="teamSide" class="side"></div>
+      <div id="centerHud">
+        <div id="turnBanner"></div>
+        <div id="skillBanner" class="hidden"></div>
+        <div id="sealBanner" class="hidden"></div>
+        <div id="timerBar"><div id="timerFill"></div></div>
+      </div>
+      <div id="enemySide" class="side"></div>
+      <div id="fxLayer"></div>
+      <div id="activeChakra">
+        <div class="bar-label" id="activeChakraLabel"></div>
+        <div class="bar chakra big-bar"><i id="activeChakraFill"></i></div>
+      </div>
+      <div id="actionCluster">
+        <div id="subActions" class="hidden"></div>
+        <div id="actionBar"></div>
+      </div>
+    </div>
+    <div id="battleLog" class="log small"></div>
+    <div id="finishOverlay" class="hidden">
+      <div class="panel">
+        <h1 id="finishTitle"></h1>
+        <p id="finishRewards" class="sub"></p>
+        <div class="actions">
+          <button id="rematchBtn" class="big primary" data-i18n="rematch">🔁 مباراة أخرى</button>
+          <button id="backHomeBtn" class="big ghost" data-i18n="backHome">🏠 العودة للقرية</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="screen-skills" class="screen hidden">
+    <div class="panel wide">
+      <h1 data-i18n="skillTreeTitle">🌳 شجرة المهارات</h1>
+      <p class="sub" id="skillTreeSub"></p>
+      <div id="skillTree"></div>
+      <div class="actions"><button id="skillsBackBtn" class="big ghost" data-i18n="back">↩️ رجوع</button></div>
+    </div>
+  </section>
+  <section id="screen-meta" class="screen hidden">
+    <div class="panel wide">
+      <h1 id="metaTitle">🥷</h1>
+      <div class="meta-tabs" id="metaTabs"></div>
+      <div id="metaBody"></div>
+      <div class="actions"><button id="metaBackBtn" class="big ghost">↩️ رجوع / Back</button></div>
+    </div>
+  </section>
+</main>
+
+<div id="toast" class="hidden"></div>
+<script src="app.js"></script>
+<script src="meta.js"></script>
+</body>
+</html>
