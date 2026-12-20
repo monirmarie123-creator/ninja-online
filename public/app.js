@@ -19,12 +19,21 @@ const COMPANIONS = [
 ];
 const ROLES = { attacker: ['مهاجم', 'Attacker'], support: ['داعم', 'Support'], defender: ['مدافع', 'Defender'] };
 const ART = { female:'assets/hero-female.webp', male:'assets/hero-male.webp', boss:'assets/boss-zaroth.webp',
-  yuna:'assets/companion-water.webp', goro:'assets/companion-earth.webp', ren:'assets/companion-wind.webp' };
-function artFor(f){ if(!f) return null;
+  kaito:'assets/companion-lightning.webp', hana:'assets/companion-fire.webp', saki:'assets/companion-shield.webp',
+  yuna:'assets/companion-water.webp', goro:'assets/companion-earth.webp', ren:'assets/companion-wind.webp',
+  guard:'assets/enemy-guard.webp', commander:'assets/enemy-commander.webp', scout:'assets/enemy-scout.webp', wolf:'assets/monster-wolf.webp', captain:'assets/enemy-captain.webp', oni:'assets/monster-oni.webp' };
+function artFor(f){ if(!f) return ART.scout;
   if(f.isMain) return ART[f.gender==='female'?'female':'male'];
-  if((f.nameEn||'').includes('Zaroth')) return ART.boss;
-  const c=COMPANIONS.find(x=>x.id===f.id||x.nameEn===f.nameEn);
-  return c?ART[c.id]||null:null; }
+  const n=(f.nameEn||'');
+  if(n.includes('Zaroth')) return ART.boss;
+  const c=COMPANIONS.find(x=>x.id===f.id||x.nameEn===n);
+  if(c && ART[c.id]) return ART[c.id];
+  if(/wolf/i.test(n)) return ART.wolf;
+  if(/captain/i.test(n)) return ART.captain;
+  if(/oni|brute/i.test(n)) return ART.oni;
+  if(/commander|king|lord/i.test(n)) return ART.commander;
+  if(/guard|warden/i.test(n)) return ART.guard;
+  return ART.scout; }
 const SEAL_NAMES = { tiger: ['نمر 🐯', 'Tiger'], dragon: ['تنين 🐉', 'Dragon'], snake: ['ثعبان 🐍', 'Snake'], bird: ['طائر 🐦', 'Bird'], ram: ['كبش 🐏', 'Ram'], horse: ['حصان 🐴', 'Horse'], monkey: ['قرد 🐵', 'Monkey'], rat: ['فأر 🐭', 'Rat'], ox: ['ثور 🐂', 'Ox'], boar: ['خنزير بري 🐗', 'Boar'] };
 let SKILLS = null; // from server state; fallback for skill tree before connecting
 const FALLBACK_SKILLS = {
@@ -69,7 +78,12 @@ const T = {
   soloTitle: ['🗡️ المغامرة الفردية (الأساسية)', '🗡️ Solo Adventure (main mode)'],
   soloSub: ['العب وحدك مع فريقك ضد الظلال — بدون تسجيل وبدون أصدقاء.', 'Play alone with your team vs the shadows — no login, no friends needed.'],
   onlineTitle: ['🌐 الأونلاين مع الأصدقاء (اختياري)', '🌐 Online with friends (optional)'],
-  soloStage: ['مهمة فردية', 'Solo mission'], locked: ['مقفلة', 'Locked'],
+  soloStage: ['مهمة فردية', 'Solo mission'], locked: ['مقفلة', 'Locked'], lobbySolo:['المغامرة الفردية','Solo Adventure'], lobbySoloSub:['العب وحدك ضد الوحوش — الأساس','Play alone vs monsters — main mode'],
+  lobbyOnline:['الأونلاين مع الأصدقاء','Online with Friends'], lobbyOnlineSub:['اختياري — ادعُ صديقك','Optional — invite a friend'],
+  lobbyArena:['الأرينا','Arena'], lobbyArenaSub:['فريق ضد فريق','Team vs team'], lobbyShop:['المتجر والحقيبة','Shop & Bag'], lobbyShopSub:['معدات وأدوات','Gear and items'],
+  lobbySkills:['المهارات','Skills'], lobbySkillsSub:['شجرة المهارات','Skill tree'], lobbyTeam:['الفريق','Team'], lobbyTeamSub:['اختر رفيقين','Pick 2 companions'],
+  lobbyQuests:['المهام والعالم','Quests & World'], lobbyQuestsSub:['مناطق ومهام يومية','Regions and daily quests'], lobbySettingsSub:['الصوت واللغة والجودة','Sound, language, quality'],
+  rotateTitle: ['دوّر هاتفك للوضع الأفقي', 'Rotate your phone to landscape'], rotateSub: ['القتال مصمم بالعرض لتجربة أقوى وأوضح.', 'Battle is designed wide for a stronger, clearer experience.'], rotateContinue: ['العب بالطول على أي حال', 'Play in portrait anyway'],
 };
 const t = k => (T[k] ? T[k][lang === 'ar' ? 0 : 1] : k);
 const elName = e => lang === 'ar' ? ELEMENTS[e].name : ELEMENTS[e].nameEn;
@@ -104,6 +118,8 @@ function renderProfileChip() {
   const chip = $('#profileChip');
   chip.classList.remove('hidden');
   chip.textContent = `${ELEMENTS[profile.element].icon} ${t('level')} ${profile.level} • ⭐ ${profile.xp} • 🪙 ${profile.gold} • 🏆 ${profile.wins}`;
+  const lc = $('#lobbyChar'); if (lc) lc.src = ART[profile.gender === 'female' ? 'female' : 'male'];
+  const lp = $('#lobbyProfile'); if (lp) lp.textContent = `${profile.name || t('you')} • ${ELEMENTS[profile.element].icon} ${t('level')} ${profile.level} • ⭐ ${profile.xp} • 🪙 ${profile.gold}`;
 }
 
 // ---------- original manga SVG art with faces ----------
@@ -392,7 +408,7 @@ function playerPayload() {
 }
 
 // ---------- screens ----------
-function show(id) { ['splash', 'home', 'room', 'battle', 'skills', 'meta'].forEach(s => { const el = $('#screen-' + s); if (el) el.classList.toggle('hidden', s !== id); }); document.body.classList.toggle('on-splash', id === 'splash'); }
+function show(id) { ['splash', 'home', 'room', 'battle', 'skills', 'meta'].forEach(s => { const el = $('#screen-' + s); if (el) el.classList.toggle('hidden', s !== id); }); document.body.classList.toggle('on-splash', id === 'splash'); document.body.classList.toggle('in-battle', id === 'battle'); }
 function toast(text) {
   const el = $('#toast'); el.textContent = text; el.classList.remove('hidden');
   clearTimeout(el._h); el._h = setTimeout(() => el.classList.add('hidden'), 3200);
@@ -422,7 +438,7 @@ function renderRoom() {
   $('#roomCode').textContent = state.code;
   const cards = state.players.map(p => `
     <div class="player-card ${p.ready ? 'ready' : ''}">
-      <div class="teamline">${`<img class="room-img" src="${p.gender==='female'?ART.female:ART.male}" alt="">`}${p.team.map(cid => { const c = COMPANIONS.find(x => x.id === cid); return c ? ninjaSVG(c, 66) : ''; }).join('')}</div>
+      <div class="teamline">${`<img class="room-img" src="${p.gender==='female'?ART.female:ART.male}" alt="">`}${p.team.map(cid => { const c = COMPANIONS.find(x => x.id === cid); return c && ART[c.id] ? `<img class="room-img" src="${ART[c.id]}" alt="">` : ''; }).join('')}</div>
       <div class="pname">${escapeHtml(p.name)} ${p.id === myId ? '(' + t('you') + ')' : ''}</div>
       <div class="pmeta">${ELEMENTS[p.element].icon} ${elName(p.element)} • ${t('level')} ${p.level}</div>
       <div class="pmeta">${p.team.map(cid => { const c = COMPANIONS.find(x => x.id === cid); return c ? fName(c) : ''; }).join(' + ')}</div>
@@ -443,14 +459,11 @@ function fighterHTML(f) {
   const statuses = (f.statuses || []).map(s => `<span title="${lang === 'ar' ? s.name : s.nameEn}">${s.icon}${s.turns}</span>`).join(' ');
   return `<div class="fighter ${f.isEnemy || f.side !== mySide() ? 'enemy' : ''} ${f.alive ? '' : 'dead'} ${state.turnFighterId === f.id ? 'active-turn' : ''}" data-fighter="${f.id}">
     <div class="aura" style="background:radial-gradient(circle, ${el.color}cc 0%, ${el.color}44 45%, transparent 70%)"></div>
-    <div class="art">${artFor(f)?`<img class="fighter-img" src="${artFor(f)}" alt="">`:ninjaSVG(Object.assign({}, f, { mood: !f.alive ? 'defeat' : 'determined' }), 132)}</div>
+    <div class="art"><img class="fighter-img" src="${artFor(f)}" alt=""></div>
     <div class="plate">
-      <div class="fname">${f.icon ? f.icon + ' ' : ''}${escapeHtml(fName(f))}${f.id === myId ? ' (' + t('you') + ')' : ''}${f.defending ? ' 🛡️' : ''}${f.chargeBonus ? ' 💪' : ''}</div>
-      <div class="status-row">${statuses}</div>
-      <div class="bar hp ${hpPct <= 30 ? 'low' : ''}"><i style="width:${hpPct}%"></i></div>
-      <div class="bar-label">❤️ ${f.hp}/${f.maxHp}</div>
-      <div class="bar chakra"><i style="width:${chPct}%"></i></div>
-      <div class="bar-label">🔵 ${f.chakra}/${f.maxChakra}</div>
+      <div class="fname">${escapeHtml(fName(f))}${f.id === myId ? ' (' + t('you') + ')' : ''}${f.defending ? ' 🛡️' : ''}${f.chargeBonus ? ' 💪' : ''}${statuses ? ' <span class="status-row">' + statuses + '</span>' : ''}</div>
+      <div class="stat-row"><span class="stat-num">❤️ ${f.hp}/${f.maxHp}</span><div class="bar hp ${hpPct <= 30 ? 'low' : ''}"><i style="width:${hpPct}%"></i></div></div>
+      <div class="stat-row"><span class="stat-num">🔵 ${f.chakra}/${f.maxChakra}</span><div class="bar chakra"><i style="width:${chPct}%"></i></div></div>
     </div>
   </div>`;
 }
@@ -471,7 +484,7 @@ function renderBattle() {
   const myTurn = state.phase === 'battle' && state.turnOwnerId === myId;
   $('#turnBanner').textContent = state.phase === 'finished' ? t('battleOver')
     : `${t('round')} ${state.round} • ${myTurn ? '🎯 ' + fName(active) + ' — ' + t('pickMove') : t('waitingTurn') + ' ' + (active ? fName(active) : '...')}`;
-  $('#battleLog').innerHTML = (lang === 'en' && state.logEn ? state.logEn : state.log).map(escapeHtml).join('<br>');
+  $('#battleLog').innerHTML = (lang === 'en' && state.logEn ? state.logEn : state.log).slice(-3).map(escapeHtml).join('<br>');
   $('#battleLog').scrollTop = 1e6;
 
   if (active) {
@@ -492,11 +505,14 @@ function renderBattle() {
     };
   });
 
+  const ro = $('#rotateOverlay');
+  if (ro) ro.classList.toggle('hidden', !(window.innerHeight > window.innerWidth && !sessionStorage.getItem('shinobi-portrait-ok')));
   renderActions(active, myTurn);
   const overlay = $('#finishOverlay');
   if (state.phase === 'finished') {
     const won = (state.mode === 'coop' || state.mode === 'solo') ? state.winner === 'players' : state.winner === myId;
     $('#finishTitle').textContent = won ? t('victory') : t('defeat');
+    const fa = $('#finishArt'); if (fa) fa.src = won ? ART[profile.gender === 'female' ? 'female' : 'male'] : ART.oni;
     $('#finishRewards').textContent = state.rewards ? `${t('rewards')}: ⭐ ${state.rewards.xp} ${t('xp')} • 🪙 ${state.rewards.gold} ${t('gold')}` : '';
     overlay.classList.remove('hidden');
   } else overlay.classList.add('hidden');
@@ -582,15 +598,24 @@ async function animateEvent(ev) {
 
   if (ev.seals && ev.seals.length && actor) {
     actor.classList.add('sealing');
-    const sealBanner = $('#sealBanner');
-    sealBanner.classList.remove('hidden');
-    for (const seal of ev.seals) {
-      sealBanner.textContent = `🤟 ${t('seals')}: ${SEAL_NAMES[seal] ? SEAL_NAMES[seal][lang === 'ar' ? 0 : 1] : seal}`;
+    const ov = $('#sealOverlay'), big = $('#sealBig'), nm = $('#sealName'), seq = $('#sealSeq'), img = $('#sealActorImg');
+    const actorF = state.fighters.find(x => x.id === ev.actorId);
+    if (img) img.src = artFor(actorF);
+    if (seq) seq.innerHTML = ev.seals.map(x => `<span class="seal-chip">${SEAL_NAMES[x] ? SEAL_NAMES[x][lang === 'ar' ? 0 : 1] : x}</span>`).join('');
+    if (ov) ov.classList.remove('hidden');
+    const chips = seq ? seq.querySelectorAll('.seal-chip') : [];
+    for (let i = 0; i < ev.seals.length; i++) {
+      const seal = ev.seals[i];
+      if (big) { big.textContent = '🤟'; big.classList.remove('seal-pop'); void big.offsetWidth; big.classList.add('seal-pop'); }
+      if (nm) nm.textContent = SEAL_NAMES[seal] ? SEAL_NAMES[seal][lang === 'ar' ? 0 : 1] : seal;
+      if (chips[i]) chips[i].classList.add('lit');
       AudioFX.sfx('seal');
-      spawnParticles(actor, 5);
-      await sleep(210);
+      spawnParticles(actor, 8);
+      await sleep(300);
     }
-    sealBanner.classList.add('hidden');
+    if (big) big.textContent = '💥';
+    await sleep(220);
+    if (ov) ov.classList.add('hidden');
     actor.classList.remove('sealing');
   }
   if (ev.skillName) {
@@ -602,8 +627,11 @@ async function animateEvent(ev) {
   }
   if (['attack', 'skill', 'ultimate', 'combined'].includes(ev.kind) && actor && target) {
     if (ev.kind === 'combined' && ev.teamIds) ev.teamIds.forEach(id => { const el = fighterEl(id); if (el) { el.classList.add('charging'); setTimeout(() => el.classList.remove('charging'), 900); } });
-    const fromEnemySide = actor.closest('#enemySide') !== null;
-    actor.classList.add(fromEnemySide ? 'dash-r' : 'dash-l');
+    const ar0 = actor.getBoundingClientRect(), tr0 = target.getBoundingClientRect();
+    const dx = (tr0.left + tr0.width / 2) - (ar0.left + ar0.width / 2);
+    const dy = (tr0.top + tr0.height / 2) - (ar0.top + ar0.height / 2);
+    actor.style.zIndex = '12';
+    actor.style.transform = `translate(${dx * 0.68}px, ${dy * 0.68}px) scale(1.14)`;
     AudioFX.sfx('slash');
     const proj = document.createElement('div');
     proj.className = 'projectile';
@@ -620,12 +648,13 @@ async function animateEvent(ev) {
     });
     await sleep(580);
     proj.textContent = '💥';
+    spawnBurst(target, ev.element, ev.kind === 'ultimate' || ev.kind === 'combined' ? 30 : 18);
     if (!ev.dodged) { target.classList.add('hurt'); stage.classList.add('shake'); AudioFX.sfx('hit'); }
     spawnNumber(target, ev.dodged ? t('dodge') : '-' + ev.amount + (ev.crit ? ' ' + t('crit') : ''), ev.dodged ? 'dodge' : ev.crit ? 'crit' : '');
     await sleep(480);
     proj.remove();
     target.classList.remove('hurt'); stage.classList.remove('shake');
-    actor.classList.remove('dash-r', 'dash-l');
+    actor.style.transform = ''; actor.style.zIndex = '';
   }
   if (ev.kind === 'charge' && actor) {
     actor.classList.add('charging');
@@ -643,6 +672,27 @@ async function animateEvent(ev) {
   if (ev.kind === 'dot' && target) { spawnNumber(target, '-' + ev.amount, ''); await sleep(300); }
   if (ev.kind === 'defend') { AudioFX.sfx('defend'); await sleep(220); }
   if (ev.kind === 'stun' && actor) { spawnNumber(actor, '💫', 'dodge'); await sleep(380); }
+}
+function spawnBurst(el, element, count) {
+  const stage = $('#stage'), fx = $('#fxLayer');
+  const r = el.getBoundingClientRect(), s = stage.getBoundingClientRect();
+  const color = (ELEMENTS[element] || {}).color || '#ffd166';
+  const ring = document.createElement('div');
+  ring.className = 'burst-ring'; ring.style.borderColor = color;
+  ring.style.left = (r.left - s.left + r.width / 2) + 'px';
+  ring.style.top = (r.top - s.top + r.height / 3) + 'px';
+  fx.appendChild(ring); setTimeout(() => ring.remove(), 650);
+  for (let i = 0; i < count; i++) {
+    const p = document.createElement('div');
+    p.className = 'burst-p';
+    p.style.background = color; p.style.boxShadow = `0 0 12px ${color}`;
+    p.style.left = (r.left - s.left + r.width / 2) + 'px';
+    p.style.top = (r.top - s.top + r.height / 3) + 'px';
+    const ang = Math.random() * Math.PI * 2, dist = 46 + Math.random() * 84;
+    p.style.setProperty('--bx', Math.cos(ang) * dist + 'px');
+    p.style.setProperty('--by', Math.sin(ang) * dist + 'px');
+    fx.appendChild(p); setTimeout(() => p.remove(), 750);
+  }
 }
 function spawnParticles(el, count) {
   const stage = $('#stage');
@@ -698,7 +748,7 @@ function buildPickers() {
   });
   $('#companionGrid').innerHTML = COMPANIONS.map(c => `
     <button class="companion ${profile.team.includes(c.id) ? 'selected' : ''}" data-comp="${c.id}">
-      ${ART[c.id]?`<img class="companion-img" src="${ART[c.id]}" alt="">`:ninjaSVG(c, 84)}
+      <img class="companion-img" src="${ART[c.id]}" alt="">
       <div class="cname">${fName(c)} ${profile.team.includes(c.id) ? '✅' : ''}</div>
       <div class="cmeta">${ELEMENTS[c.element].icon} ${elName(c.element)} • ${ROLES[c.role][lang === 'ar' ? 0 : 1]}</div>
     </button>`).join('');
@@ -763,6 +813,8 @@ function renderSkillTree() {
 function init() {
   applyLang();
   AudioFX.applyVolumes();
+  const rc = $('#rotateContinue'); if (rc) rc.onclick = () => { sessionStorage.setItem('shinobi-portrait-ok','1'); $('#rotateOverlay').classList.add('hidden'); };
+  window.addEventListener('resize', () => { if (state && state.phase === 'battle') renderBattle(); });
   $('#langBtn').onclick = () => { lang = lang === 'ar' ? 'en' : 'ar'; applyLang(); AudioFX.ensure(); AudioFX.sfx('tap'); };
   $('#soundBtn').onclick = () => { AudioFX.ensure(); AudioFX.setMuted(!AudioFX.muted); if (!AudioFX.muted) AudioFX.music(state && state.phase === 'battle' ? 'battle' : 'lobby'); };
   $('#settingsBtn').onclick = () => { AudioFX.ensure(); AudioFX.applyVolumes(); $('#settingsPanel').classList.toggle('hidden'); };
@@ -796,6 +848,18 @@ function init() {
     $('#joinCodeInput').value = roomParam.toUpperCase();
     toast(lang === 'ar' ? '👋 وصلتك دعوة! اختر فريقك ثم اضغط «انضم برمز».' : '👋 You have an invite! Pick your team, then Join.');
   }
+  document.querySelectorAll('[data-lobby]').forEach(card => card.onclick = () => {
+    AudioFX.ensure(); AudioFX.sfx('tap');
+    const k = card.dataset.lobby;
+    const scrollTo = sel => { const el = $(sel); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+    if (k === 'solo') scrollTo('#soloActions');
+    else if (k === 'online') scrollTo('#createCoopBtn');
+    else if (k === 'arena') $('#createArenaBtn').click();
+    else if (k === 'team') scrollTo('#companionGrid');
+    else if (k === 'skills') $('#skillTreeBtn').click();
+    else if (k === 'settings') $('#settingsPanel').classList.toggle('hidden');
+    else if (window.MetaUI) MetaUI.open(k);
+  });
   const enterVillage = () => { AudioFX.ensure(); AudioFX.sfx('win'); show('home'); AudioFX.music('lobby'); };
   $('#playBtn').onclick = enterVillage;
   $('#guestBtn').onclick = enterVillage;

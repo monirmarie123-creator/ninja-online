@@ -69,8 +69,26 @@
   </section>
   <section id="screen-home" class="screen">
     <div class="panel wide">
-      <h1 data-i18n="village">قرية ضوء القمر 🌙</h1>
-      <p class="sub" data-i18n="homeSub">اصنع النينجا الخاص بك، اختر رفيقين لفريقك، ثم تحدَّ صديقك أو قاتلا معًا!</p>
+      <div id="lobbyHero">
+        <img class="lobby-bg" src="assets/key-art.webp" alt="">
+        <div class="lobby-shade"></div>
+        <img id="lobbyChar" src="assets/hero-male.webp" alt="">
+        <div class="lobby-text">
+          <h1 data-i18n="village">قرية ضوء القمر 🌙</h1>
+          <p class="sub" data-i18n="homeSub">اصنع النينجا الخاص بك، اختر رفيقين لفريقك، ثم تحدَّ صديقك أو قاتلا معًا!</p>
+          <div id="lobbyProfile" class="chip"></div>
+        </div>
+      </div>
+      <div id="lobbyGrid">
+        <button class="lobby-card primary-card" data-lobby="solo"><img src="assets/monster-wolf.webp" alt=""><span class="lc-icon">🗡️</span><strong data-i18n="lobbySolo">المغامرة الفردية</strong><small data-i18n="lobbySoloSub">العب وحدك ضد الوحوش — الأساس</small></button>
+        <button class="lobby-card" data-lobby="online"><img src="assets/companion-water.webp" alt=""><span class="lc-icon">🌐</span><strong data-i18n="lobbyOnline">الأونلاين مع الأصدقاء</strong><small data-i18n="lobbyOnlineSub">اختياري — ادعُ صديقك</small></button>
+        <button class="lobby-card" data-lobby="arena"><img src="assets/monster-oni.webp" alt=""><span class="lc-icon">⚔️</span><strong data-i18n="lobbyArena">الأرينا</strong><small data-i18n="lobbyArenaSub">فريق ضد فريق</small></button>
+        <button class="lobby-card" data-lobby="bag"><img src="assets/companion-earth.webp" alt=""><span class="lc-icon">🛒</span><strong data-i18n="lobbyShop">المتجر والحقيبة</strong><small data-i18n="lobbyShopSub">معدات وأدوات</small></button>
+        <button class="lobby-card" data-lobby="skills"><img src="assets/companion-fire.webp" alt=""><span class="lc-icon">🌳</span><strong data-i18n="lobbySkills">المهارات</strong><small data-i18n="lobbySkillsSub">شجرة المهارات</small></button>
+        <button class="lobby-card" data-lobby="team"><img src="assets/companion-wind.webp" alt=""><span class="lc-icon">👥</span><strong data-i18n="lobbyTeam">الفريق</strong><small data-i18n="lobbyTeamSub">اختر رفيقين</small></button>
+        <button class="lobby-card" data-lobby="world"><img src="assets/enemy-captain.webp" alt=""><span class="lc-icon">🗺️</span><strong data-i18n="lobbyQuests">المهام والعالم</strong><small data-i18n="lobbyQuestsSub">مناطق ومهام يومية</small></button>
+        <button class="lobby-card" data-lobby="settings"><img src="assets/companion-shield.webp" alt=""><span class="lc-icon">⚙️</span><strong data-i18n="settings">الإعدادات</strong><small data-i18n="lobbySettingsSub">الصوت واللغة والجودة</small></button>
+      </div>
       <div class="create-grid">
         <div class="preview" id="charPreview"></div>
         <div class="form">
@@ -130,29 +148,51 @@
   <section id="screen-battle" class="screen hidden">
     <div id="stage">
       <div class="bamboo-bg" aria-hidden="true"></div>
-      <div id="turnOrderStrip"></div>
-      <div id="teamSide" class="side"></div>
-      <div id="centerHud">
+      <div id="battleTop">
         <div id="turnBanner"></div>
-        <div id="skillBanner" class="hidden"></div>
-        <div id="sealBanner" class="hidden"></div>
+        <div id="turnOrderStrip"></div>
         <div id="timerBar"><div id="timerFill"></div></div>
       </div>
-      <div id="enemySide" class="side"></div>
-      <div id="fxLayer"></div>
-      <div id="activeChakra">
-        <div class="bar-label" id="activeChakraLabel"></div>
-        <div class="bar chakra big-bar"><i id="activeChakraFill"></i></div>
+      <div id="arena">
+        <div id="enemySide" class="side"></div>
+        <div id="teamSide" class="side"></div>
       </div>
-      <div id="actionCluster">
-        <div id="subActions" class="hidden"></div>
-        <div id="actionBar"></div>
+      <div id="centerHud">
+        <div id="skillBanner" class="hidden"></div>
+        <div id="sealBanner" class="hidden"></div>
+      </div>
+      <div id="fxLayer"></div>
+      <div id="battleBottom">
+        <div id="activeChakra">
+          <div class="bar-label" id="activeChakraLabel"></div>
+          <div class="bar chakra big-bar"><i id="activeChakraFill"></i></div>
+        </div>
+        <div id="actionCluster">
+          <div id="subActions" class="hidden"></div>
+          <div id="actionBar"></div>
+        </div>
+      </div>
+      <div id="sealOverlay" class="hidden">
+        <div class="seal-lines"></div>
+        <img id="sealActorImg" alt="">
+        <div class="seal-ring"></div>
+        <div id="sealBig">🤟</div>
+        <div id="sealName"></div>
+        <div id="sealSeq"></div>
+      </div>
+      <div id="rotateOverlay" class="hidden">
+        <div class="rotate-card">
+          <div class="rotate-icon">📱↻</div>
+          <div class="rotate-title" data-i18n="rotateTitle">دوّر هاتفك للوضع الأفقي</div>
+          <p data-i18n="rotateSub">القتال مصمم بالعرض لتجربة أقوى وأوضح.</p>
+          <button id="rotateContinue" class="big primary" data-i18n="rotateContinue">العب بالطول على أي حال</button>
+        </div>
       </div>
     </div>
     <div id="battleLog" class="log small"></div>
     <div id="finishOverlay" class="hidden">
       <div class="panel">
-        <h1 id="finishTitle"></h1>
+        <img id="finishArt" alt=""><h1 id="finishTitle"></h1>
         <p id="finishRewards" class="sub"></p>
         <div class="actions">
           <button id="rematchBtn" class="big primary" data-i18n="rematch">🔁 مباراة أخرى</button>
