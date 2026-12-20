@@ -109,6 +109,10 @@ const SOLO_MISSIONS = [
   { stage:5,id:'assassin',name:'مغتال عشيرة الظلال',nameEn:'Shadow Assassin',icon:'🌑',art:'assassin',level:5,xp:145,gold:200 },
   { stage:6,id:'dragon',name:'تنين القمر الأسطوري',nameEn:'Legendary Moon Dragon',icon:'🐉',art:'dragon',level:6,xp:210,gold:300 },
   { stage:6,id:'zaroth',name:'ملك الظلال زاروث',nameEn:'Zaroth, Shadow King',icon:'👑',art:'boss',level:6,xp:180,gold:250 },
+  { stage:3,id:'hunt-wolf',name:'ذئب الصيد العملاق',nameEn:'Giant Hunt Wolf',icon:'🐺',art:'wolf',level:3,xp:150,gold:220,hunt:1 },
+  { stage:5,id:'hunt-oni',name:'أوني بيت الصيد',nameEn:'Hunting House Oni',icon:'👹',art:'oni',level:5,xp:230,gold:340,hunt:2 },
+  { stage:6,id:'hunt-dragon',name:'تنين بيت الصيد الأسطوري',nameEn:'Legendary Hunting Dragon',icon:'🐉',art:'dragon',level:6,xp:340,gold:520,hunt:3 },
+  { stage:6,id:'hunt-duo',name:'زاروث والأوني معًا',nameEn:'Zaroth & the Oni (Double Boss)',icon:'👑',art:'boss',level:7,xp:460,gold:700,hunt:4 },
 ];
 const LOADOUT_SKILLS = {
   fire:[['fire1','كرة اللهب','Flame Orb','🔥',1,12],['fire2','تنين النار','Fire Dragon','🐉',3,22],['fire3','انفجار الشمس','Sun Burst','☀️',6,36]],
@@ -229,6 +233,7 @@ function renderProfileChip() {
   chip.textContent = `${ELEMENTS[profile.element].icon} ${t('level')} ${profile.level} • ⭐ ${profile.xp} • 🪙 ${profile.gold} • 🏆 ${profile.wins}`;
   const lc = $('#lobbyChar'); if (lc) lc.src = CUT[profile.gender === 'female' ? 'female' : 'male']; const la = $('#lobbyAvatar'); if (la) la.src = CUT[profile.gender === 'female' ? 'female' : 'male'];
   const wb = $('#eventBannerText'); if (wb) { const d = new Date().getDay(); wb.textContent = (d === 5 || d === 6 || d === 0) ? t('weekendEvent') + ' • MOONLIGHT2026 🎁' : t('festivalBanner'); }
+  const tm = $('#townMap'); if (tm) { const fest = localStorage.getItem('shinobi-festival') !== '0'; tm.classList.toggle('festival', fest); let deco = $('#festivalDeco'); if (!deco) { deco = document.createElement('div'); deco.id = 'festivalDeco'; deco.innerHTML = '🏮 🎏 🏮 🎏 🏮'; tm.appendChild(deco); const rail = document.createElement('div'); rail.id = 'sideRail'; rail.innerHTML = `<button data-rail="events" title="Events">🎉</button><button data-rail="hq" title="Redeem">🎁</button><button data-rail="hunting" title="Hunting">🏹</button><button data-rail="festival" title="Festival">${fest ? '🏮' : '🌙'}</button>`; tm.appendChild(rail); rail.querySelectorAll('[data-rail]').forEach(b => b.onclick = () => { const k = b.dataset.rail; if (k === 'festival') { localStorage.setItem('shinobi-festival', fest ? '0' : '1'); renderProfileChip(); } else if (k === 'hunting') { missionRoomTab = 'hunting'; renderMissionRoom(); $('#missionRoom').scrollIntoView({ behavior: 'smooth' }); } else if (window.MetaUI) MetaUI.open(k); }); } deco.classList.toggle('hidden', !fest); }
   const lp = $('#lobbyProfile'); if (lp) lp.textContent = `${profile.name || t('you')} • ${ELEMENTS[profile.element].icon} ${t('level')} ${profile.level} • ⭐ ${profile.xp} • 🪙 ${profile.gold}`;
 }
 
@@ -546,6 +551,7 @@ const AudioFX = {
 // ---------- networking ----------
 let ws = null, myId = null, state = null;
 let selectedTarget = null, selectedAlly = null, subMenu = null;
+let autoBattle = localStorage.getItem('shinobi-auto') === '1', autoTimer = null;
 let lastEventSeq = 0, eventQueue = [], animating = false;
 let connectStartedAt = 0, loadingTimer = null;
 function setLoading(on, status) {
@@ -688,6 +694,7 @@ function fighterHTML(f, idx, total, isFoe) {
   </div>`;
 }
 function renderBattle() {
+  const stageEl = $('#stage'); if (stageEl) stageEl.dataset.arena = state.arena || 'dojo';
   const side = mySide();
   const allies = state.fighters.filter(f => f.side === side);
   const foes = state.fighters.filter(f => f.side !== side);
@@ -730,6 +737,19 @@ function renderBattle() {
   const ro = $('#rotateOverlay');
   if (ro) ro.classList.toggle('hidden', !(window.innerHeight > window.innerWidth && !sessionStorage.getItem('shinobi-portrait-ok')));
   renderActions(active, myTurn); renderTutorialBanner();
+  clearTimeout(autoTimer);
+  if (autoBattle && myTurn && state.phase === 'battle' && active) {
+    autoTimer = setTimeout(() => {
+      if (!autoBattle || !state || state.phase !== 'battle' || state.turnOwnerId !== myId) return;
+      const cat2 = (SKILLS || FALLBACK_SKILLS)[active.element];
+      const usable = cat2.ninjutsu.filter(s => active.level >= s.level && active.chakra >= s.cost && !((active.cooldowns || {})[s.id] > 0) && (!active.isMain || !myPlayer().loadout.length || myPlayer().loadout.includes(s.id)));
+      const foe = state.fighters.filter(f => f.side !== side && f.alive).sort((a, b) => a.hp - b.hp)[0];
+      if (!foe) return;
+      if (usable.length) send({ type: 'action', action: { type: 'ninjutsu', skillId: usable[usable.length - 1].id, targetId: foe.id } });
+      else if (active.chakra < 12) send({ type: 'action', action: { type: 'charge' } });
+      else send({ type: 'action', action: { type: 'attack', targetId: foe.id } });
+    }, 900);
+  }
   const overlay = $('#finishOverlay');
   if (state.phase === 'finished') {
     const won = (state.mode === 'coop' || state.mode === 'solo' || state.mode === 'team') ? state.winner === 'players' : state.winner === myId;
@@ -745,11 +765,18 @@ function skillPicture(icon, element) {
   const el = ELEMENTS[element] || ELEMENTS.fire;
   return `<span class="skill-pic" style="--el:${el.color}"><span class="skill-pic-glyph">${icon}</span><span class="skill-pic-shine"></span></span>`;
 }
+function skillTip(s, element) {
+  if (!s) return '';
+  const ar = lang === 'ar';
+  const dmg = s.power ? Math.round(s.power * 100) + '%' : '—';
+  const eff = s.status ? s.status : (ar ? 'ضرر مباشر' : 'direct damage');
+  return `${ar ? s.name : s.nameEn} • ${ar ? 'مستوى' : 'Lv'} ${s.level || 1} • ${ar ? 'قوة' : 'Power'} ${dmg} • CP ${s.cost} • ${ar ? 'تهدئة' : 'Cooldown'} ${s.cooldown || 0} • ${ar ? 'تأثير' : 'Effect'}: ${eff}`;
+}
 function actBtn(action, icon, label, opts = {}) {
   const dis = opts.disabled ? 'disabled' : '';
   const cost = opts.cost != null ? `<span class="cost">${opts.cost}</span>` : ''; const cdBadge = opts.cooldown > 0 ? `<span class="cooldown">⏳${opts.cooldown}</span>` : '';
   const pic = opts.element ? skillPicture(icon, opts.element) : `<span class="icon">${icon}</span>`;
-  return `<button class="act ${opts.cls || ''} ${opts.selected ? 'selected' : ''}" data-action="${action}" ${opts.skill ? `data-skill="${opts.skill}"` : ''} ${dis} title="${label}">
+  return `<button class="act ${opts.cls || ''} ${opts.selected ? 'selected' : ''}" data-action="${action}" ${opts.skill ? `data-skill="${opts.skill}"` : ''} ${opts.tip ? `data-tip="${escapeHtml(opts.tip)}"` : ''} ${dis} title="${escapeHtml(opts.tip || label)}">
     ${cost}${cdBadge}${pic}<span class="label">${label}</span></button>`;
 }
 
@@ -771,11 +798,11 @@ function renderActions(active, myTurn) {
   ].join('');
   bar.innerHTML = core + [
     actBtn('ninjutsu-menu', ELEMENTS[active.element].icon, t('ninjutsu'), { selected: subMenu === 'ninjutsu', element: active.element }),
-    actBtn('taijutsu', cat.taijutsu.icon || '👊', t('taijutsu'), { cost: cat.taijutsu.cost, cooldown: cd(cat.taijutsu.id), disabled: skillDis(cat.taijutsu), element: active.element }),
-    actBtn('genjutsu', cat.genjutsu.icon || '👁️', t('genjutsu'), { cost: cat.genjutsu.cost, cooldown: cd(cat.genjutsu.id), disabled: skillDis(cat.genjutsu), element: active.element }),
+    actBtn('taijutsu', cat.taijutsu.icon || '👊', t('taijutsu'), { cost: cat.taijutsu.cost, cooldown: cd(cat.taijutsu.id), disabled: skillDis(cat.taijutsu), element: active.element, tip: skillTip(cat.taijutsu, active.element) }),
+    actBtn('genjutsu', cat.genjutsu.icon || '👁️', t('genjutsu'), { cost: cat.genjutsu.cost, cooldown: cd(cat.genjutsu.id), disabled: skillDis(cat.genjutsu), element: active.element, tip: skillTip(cat.genjutsu, active.element) }),
     actBtn('defend', '🛡️', t('defend')),
     actBtn('item', '🧪', t('items') + ' ' + active.potions, { disabled: active.potions <= 0 }),
-    actBtn('ultimate', cat.ultimate.icon, t('ultimate'), { cls: 'ultimate', cost: cat.ultimate.cost, cooldown: cd(cat.ultimate.id), disabled: skillDis(cat.ultimate), element: active.element }),
+    actBtn('ultimate', cat.ultimate.icon, t('ultimate'), { cls: 'ultimate', cost: cat.ultimate.cost, cooldown: cd(cat.ultimate.id), disabled: skillDis(cat.ultimate), element: active.element, tip: skillTip(cat.ultimate, active.element) }),
     companionsAlive >= 2 ? actBtn('combined', '🌟', t('combined'), { cls: 'combined', cost: 30, disabled: !active.isMain || (me.combinedCooldown || 0) > 0 || active.chakra < 30 }) : '',
     active.role === 'support' ? actBtn('support-menu', '💚', t('support'), { cost: 16, disabled: active.chakra < 16, selected: subMenu === 'support' }) : '',
     active.isMain && me.summon ? actBtn('summon', '🐉', t('summon'), { cls: 'summon', disabled: me.summonUsed }) : '',
@@ -784,7 +811,7 @@ function renderActions(active, myTurn) {
   if (subMenu === 'ninjutsu') {
     const loadout = active.isMain && me.loadout && me.loadout.length ? me.loadout : null;
     sub.innerHTML = cat.ninjutsu.filter(s => !loadout || loadout.includes(s.id)).map(s =>
-      actBtn('ninjutsu', s.icon, lang === 'ar' ? s.name : s.nameEn, { skill: s.id, cost: s.cost, cooldown: cd(s.id), disabled: skillDis(s), element: active.element })).join('');
+      actBtn('ninjutsu', s.icon, lang === 'ar' ? s.name : s.nameEn, { skill: s.id, cost: s.cost, cooldown: cd(s.id), disabled: skillDis(s), element: active.element, tip: skillTip(s, active.element) })).join('');
     sub.classList.remove('hidden');
   } else if (subMenu === 'support') {
     sub.innerHTML =
@@ -792,8 +819,20 @@ function renderActions(active, myTurn) {
     sub.classList.remove('hidden');
   } else sub.classList.add('hidden');
 
+  bar.insertAdjacentHTML('beforeend', `<button class="act core ${autoBattle ? 'selected' : ''}" id="autoBtn" title="${lang === 'ar' ? 'قتال تلقائي' : 'Auto battle'}"><span class="icon">🤖</span><span class="label">${lang === 'ar' ? 'تلقائي' : 'Auto'}${autoBattle ? ' ✅' : ''}</span></button>`);
+  const autoBtn = $('#autoBtn');
+  if (autoBtn) autoBtn.onclick = () => { autoBattle = !autoBattle; localStorage.setItem('shinobi-auto', autoBattle ? '1' : '0'); AudioFX.sfx('tap'); renderBattle(); };
   document.querySelectorAll('#actionBar .act, #subActions .act').forEach(btn => {
+    if (btn.dataset.tip) { // long-press / hover tooltip
+      let pressTimer = null, longPressed = false;
+      const showTip = () => { longPressed = true; toast('ℹ️ ' + btn.dataset.tip); };
+      btn.addEventListener('pointerdown', () => { longPressed = false; pressTimer = setTimeout(showTip, 450); });
+      ['pointerup','pointerleave','pointercancel'].forEach(e => btn.addEventListener(e, () => clearTimeout(pressTimer)));
+      btn.addEventListener('contextmenu', e => { e.preventDefault(); showTip(); });
+      btn._longPressed = () => longPressed;
+    }
     btn.onclick = () => {
+      if (btn._longPressed && btn._longPressed()) return;
       AudioFX.ensure();
       const a = btn.dataset.action;
       if (a === 'ninjutsu-menu') { subMenu = subMenu === 'ninjutsu' ? null : 'ninjutsu'; AudioFX.sfx('tap'); renderBattle(); return; }
@@ -933,7 +972,7 @@ async function animateEvent(ev) {
     const feedback = () => {
       if (ev.kind === 'pet-heal') return spawnNumber(target, '+' + ev.amount, 'heal');
       if (ev.dodged) return spawnNumber(target, (lang === 'ar' ? 'تفادى! MISS' : 'MISS — Dodged!'), 'dodge');
-      spawnNumber(target, '-' + ev.amount + (ev.crit ? ' ' + t('crit') : '') + (blocked ? (lang === 'ar' ? ' 🛡️ صدّ' : ' 🛡️ BLOCKED') : ''), ev.crit ? 'crit' : blocked ? 'blocked' : '');
+      spawnNumber(target, '-' + ev.amount + (ev.crit ? ' ' + t('crit') : '') + (ev.advantage === 'super' ? (lang === 'ar' ? ' 🔥 فعّالة جدًا!' : ' 🔥 SUPER EFFECTIVE!') : ev.advantage === 'resisted' ? (lang === 'ar' ? ' 🧊 مقاوَمة' : ' 🧊 RESISTED') : '') + (blocked ? (lang === 'ar' ? ' 🛡️ صدّ' : ' 🛡️ BLOCKED') : ''), ev.advantage === 'super' ? 'crit' : ev.crit ? 'crit' : blocked ? 'blocked' : '');
     };
     const reactTarget = async (bigHit) => {
       if (ev.dodged) {
@@ -1142,7 +1181,12 @@ function spawnNumber(el, text, cls) {
 setInterval(() => {
   const fill = $('#timerFill');
   if (!state || state.phase !== 'battle' || !state.turnDeadline) { fill.style.width = '0%'; return; }
-  fill.style.width = Math.min(100, Math.max(0, state.turnDeadline - Date.now()) / 45000 * 100) + '%';
+  const remain = Math.max(0, state.turnDeadline - Date.now());
+  fill.style.width = Math.min(100, remain / 45000 * 100) + '%';
+  fill.classList.toggle('urgent', remain < 10000);
+  let secEl = document.getElementById('timerSec');
+  if (!secEl) { secEl = document.createElement('span'); secEl.id = 'timerSec'; const bar = document.getElementById('timerBar'); if (bar) bar.appendChild(secEl); }
+  if (secEl) secEl.textContent = '⏳ ' + Math.ceil(remain / 1000) + 's';
 }, 200);
 
 // ---------- home wiring ----------
@@ -1461,13 +1505,14 @@ function renderMissionRoom() {
     { stage: 0, id: 'training', name: 'دمية التدريب الثابتة', nameEn: 'Static Training Dummy', icon: '🎯', art: 'dummy', level: 1, xp: 30, gold: 40, title: ar ? 'تدريب 1: دمية ثابتة لا ترد' : 'Training 1: static dummy' },
     { stage: 0, id: 'teacher', name: 'المعلم رينجي', nameEn: 'Teacher Renji', icon: '🏫', art: 'teacher', level: 1, xp: 45, gold: 55, title: ar ? 'تدريب 2: ضد المعلم (يقاتل بلطف)' : 'Training 2: vs teacher (gentle)' },
   ];
+  else if (missionRoomTab === 'hunting') missions = SOLO_MISSIONS.filter(m => m.hunt).map(m => ({ ...m, title: (ar ? '🏹 بيت الصيد — زعيم ' : '🏹 Hunting House — Boss ') + m.hunt + ': ' + (ar ? m.name : m.nameEn), locked: profile.level < m.level, lockText: (ar ? 'يفتح مستوى ' : 'Unlocks Lv') + m.level }));
   else if (missionRoomTab === 'special') missions = [{ ...SOLO_MISSIONS.find(m => m.id === 'dragon'), title: ar ? 'حدث خاص: تنين القمر الأسطوري' : 'Special Event: Legendary Moon Dragon' }, { ...dailyMission, title: ar ? 'حدث ضوء القمر اليومي' : 'Moonlight Daily Event' }];
-  else missions = SOLO_MISSIONS.filter(m => gradeOf(m) === missionRoomTab).map(m => ({ ...m, title: (ar ? 'درجة ' : 'Grade ') + missionRoomTab + ': ' + (ar ? m.name : m.nameEn), locked: profile.level < gradeLevel[missionRoomTab], lockText: (ar ? 'يفتح مستوى ' : 'Unlocks Lv') + gradeLevel[missionRoomTab] }));
+  else missions = SOLO_MISSIONS.filter(m => !m.hunt && gradeOf(m) === missionRoomTab).map(m => ({ ...m, title: (ar ? 'درجة ' : 'Grade ') + missionRoomTab + ': ' + (ar ? m.name : m.nameEn), locked: profile.level < gradeLevel[missionRoomTab], lockText: (ar ? 'يفتح مستوى ' : 'Unlocks Lv') + gradeLevel[missionRoomTab] }));
   const pageSize = 4;
   const pages = Math.max(1, Math.ceil(missions.length / pageSize));
   missionRoomPage = Math.min(missionRoomPage, pages - 1);
   const pageMissions = missions.slice(missionRoomPage * pageSize, missionRoomPage * pageSize + pageSize);
-  const tabs = [['story','📖 '+(ar?'القصة':'Story')],['daily','🌅 '+(ar?'يومية':'Daily')],['special','🎉 '+(ar?'أحداث خاصة':'Special')],['training','🎯 '+(ar?'تدريب TP':'TP Training')],['C','📜 C'],['B','📜 B'],['A','📜 A']];
+  const tabs = [['story','📖 '+(ar?'القصة':'Story')],['daily','🌅 '+(ar?'يومية':'Daily')],['special','🎉 '+(ar?'أحداث خاصة':'Special')],['training','🎯 '+(ar?'تدريب TP':'TP Training')],['C','📜 C'],['B','📜 B'],['A','📜 A'],['hunting','🏹 '+(ar?'بيت الصيد':'Hunting House')]];
   box.innerHTML = `
     <div class="recruit-slots">
       <div class="recruit-slot filled"><img src="${CUT[profile.gender === 'female' ? 'female' : 'male']}" alt=""><span>${escapeHtml(profile.name || (ar ? 'أنت' : 'You'))}</span><small>${ar ? 'القائد' : 'Leader'}</small></div>

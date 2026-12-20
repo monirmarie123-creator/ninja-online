@@ -23,7 +23,7 @@ const MetaUI = (() => {
   function onMessage(msg) {
     if (msg.type === 'account') {
       account = msg.account; catalogs = msg.catalogs || catalogs;
-      if (msg.redeem) { toast(`🎁 ${L('تم استلام مكافأة', 'Redeemed')}: ${lang === 'ar' ? msg.redeem.title : msg.redeem.titleEn}`); AudioFX.ensure(); AudioFX.sfx('win'); }
+      if (msg.redeem) { AudioFX.ensure(); AudioFX.sfx('win'); showRedeemCelebration(msg.redeem); }
       if (account && Array.isArray(account.redeemedCodes)) {
         const left = guestCodes().filter(c => !account.redeemedCodes.includes(c));
         localStorage.setItem('shinobi-guest-codes', JSON.stringify(left));
@@ -121,6 +121,24 @@ const MetaUI = (() => {
   // Public promo codes (server re-validates for accounts; guests keep them locally)
   const GUEST_CODES = { 'MOONLIGHT2026': 500, 'SHINOBI-START': 300, 'BAMBOO-FEST': 250 };
   const guestCodes = () => { try { return JSON.parse(localStorage.getItem('shinobi-guest-codes') || '[]'); } catch { return []; } };
+  function showRedeemCelebration(redeem) {
+    const r = redeem.rewards || {};
+    const tiles = [];
+    if (r.gold) tiles.push(`<div class="reward-tile rarity-rare"><span>🪙</span><strong>${r.gold}</strong><small>${L('ذهب','Gold')}</small></div>`);
+    if (r.gems) tiles.push(`<div class="reward-tile rarity-epic"><span>💎</span><strong>${r.gems}</strong><small>${L('جوهرة','Gems')}</small></div>`);
+    if (r.xp) tiles.push(`<div class="reward-tile rarity-uncommon"><span>⭐</span><strong>${r.xp} XP</strong><small>${L('خبرة','XP')}</small></div>`);
+    for (const it of (r.items || [])) { const id = typeof it === 'string' ? it : it.id; const qty = typeof it === 'string' ? 1 : (it.qty || 1); const item = itemById(id); if (item) tiles.push(`<div class="reward-tile rarity-${item.rarity}"><span>${item.icon}</span><strong>${nm(item)}${qty > 1 ? ' ×' + qty : ''}</strong><small>${rarityName(item.rarity)}</small></div>`); }
+    if (r.summon && catalogs) { const s = catalogs.summons.find(x => x.id === r.summon); if (s) tiles.push(`<div class="reward-tile rarity-${s.rarity}"><span>${s.icon}</span><strong>${nm(s)}</strong><small>${rarityName(s.rarity)}</small></div>`); }
+    let ov = document.getElementById('redeemOverlay');
+    if (!ov) { ov = document.createElement('div'); ov.id = 'redeemOverlay'; document.body.appendChild(ov); }
+    ov.innerHTML = `<div class="redeem-card"><div class="redeem-confetti">🎉 ✨ 🎊 ✨ 🎉</div>
+      <h2>🎁 ${L('مبروك!', 'Congratulations!')}</h2>
+      <p>${escapeHtml(lang === 'ar' ? redeem.title : redeem.titleEn)}</p>
+      <div class="reward-row">${tiles.join('') || '🎁'}</div>
+      <button class="big primary" id="redeemClaim">${L('استلام', 'Claim')} ✅</button></div>`;
+    ov.classList.remove('hidden');
+    document.getElementById('redeemClaim').onclick = () => { ov.classList.add('hidden'); AudioFX.sfx('tap'); };
+  }
   function hqHtml() {
     const used = account ? (account.redeemedCodes || []) : guestCodes();
     return `<div class="meta-card hq-card">
@@ -157,7 +175,7 @@ const MetaUI = (() => {
       used.push(code); localStorage.setItem('shinobi-guest-codes', JSON.stringify(used));
       profile.gold += GUEST_CODES[code]; saveProfile(); AudioFX.sfx('win');
       msg.textContent = `🎉 ${L('نجح! أُضيف', 'Success! Added')} 🪙${GUEST_CODES[code]} — ${L('أنشئ حسابًا لتطبيق المعدات والاستدعاء أيضًا.', 'register to also apply the gear and summon.')}`;
-      toast('🎁 ' + code);
+      showRedeemCelebration({ title: code, titleEn: code, rewards: { gold: GUEST_CODES[code] } });
     };
     btn.onclick = submit;
     input.addEventListener('keydown', e => { if (e.key === 'Enter') submit(); });
