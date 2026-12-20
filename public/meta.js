@@ -23,6 +23,11 @@ const MetaUI = (() => {
   function onMessage(msg) {
     if (msg.type === 'account') {
       account = msg.account; catalogs = msg.catalogs || catalogs;
+      if (msg.redeem) { toast(`🎁 ${L('تم استلام مكافأة', 'Redeemed')}: ${lang === 'ar' ? msg.redeem.title : msg.redeem.titleEn}`); AudioFX.ensure(); AudioFX.sfx('win'); }
+      if (account && Array.isArray(account.redeemedCodes)) {
+        const left = guestCodes().filter(c => !account.redeemedCodes.includes(c));
+        localStorage.setItem('shinobi-guest-codes', JSON.stringify(left));
+      }
       if (msg.token) localStorage.setItem('shinobi-token', msg.token);
       if (!account) localStorage.removeItem('shinobi-token');
       if (account) {
@@ -74,6 +79,7 @@ const MetaUI = (() => {
   }
 
   const TABS = [
+    ['hq', '🏯', 'المقر والأكواد', 'Headquarters & Codes'],
     ['account', '👤', 'الحساب', 'Account'], ['bag', '🎒', 'الحقيبة والمتجر', 'Bag & Shop'],
     ['world', '🗺️', 'العالم والمهام', 'World & Quests'], ['summons', '🐉', 'الاستدعاءات', 'Summons'],
     ['social', '👥', 'الأصدقاء', 'Friends'], ['clan', '🛡️', 'العشيرة', 'Clan'],
@@ -108,10 +114,54 @@ const MetaUI = (() => {
     if (reg) reg.onclick = async () => {
       profile.name = $('#nameInput').value.trim() || profile.name;
       await ensureWs();
-      send(Object.assign({ type: 'auth_register', character: { name: profile.name, gender: profile.gender, element: profile.element, color: profile.color, team: profile.team } }, creds()));
+      send(Object.assign({ type: 'auth_register', guestCodes: guestCodes(), character: { name: profile.name, gender: profile.gender, element: profile.element, color: profile.color, team: profile.team } }, creds()));
     };
   }
 
+  // Public promo codes (server re-validates for accounts; guests keep them locally)
+  const GUEST_CODES = { 'MOONLIGHT2026': 500, 'SHINOBI-START': 300, 'BAMBOO-FEST': 250 };
+  const guestCodes = () => { try { return JSON.parse(localStorage.getItem('shinobi-guest-codes') || '[]'); } catch { return []; } };
+  function hqHtml() {
+    const used = account ? (account.redeemedCodes || []) : guestCodes();
+    return `<div class="meta-card hq-card">
+      <h3>🏯 ${L('مقر قرية ضوء القمر', 'Moonlight Village Headquarters')}</h3>
+      <p class="sub">${L('أدخل كود مكافأة لاستلام ذهب ومعدات واستدعاءات. كل كود يعمل مرة واحدة لكل حساب.', 'Enter a redeem code for gold, gear and summons. Each code works once per account.')}</p>
+      <p>🎉 ${L('كود الاحتفال الحالي', 'Current celebration code')}: <strong class="code">MOONLIGHT2026</strong><br>
+      <span class="sub">${L('طقم ناب القمر (نصل + عباءة + قلادة) + بومة ضوء القمر + 500 ذهب + 50 جوهرة', 'Moonfang set (blade + cloak + pendant) + Moonlight Owl + 500 gold + 50 gems')}</span></p>
+      <div class="join-row">
+        <input id="redeemInput" maxlength="32" placeholder="MOONLIGHT2026" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase">
+        <button class="big primary" id="redeemBtn">🎁 ${L('استلام المكافأة', 'Redeem')}</button>
+      </div>
+      <p id="redeemMsg" class="sub" role="status"></p>
+      ${used.length ? `<p class="sub">✅ ${L('أكواد مستعملة', 'Used codes')}: ${used.map(escapeHtml).join(' • ')}</p>` : ''}
+      ${account ? '' : `<p class="sub">${L('كضيف: يُحفظ الكود على جهازك ويُضاف الذهب فورًا، وتُطبَّق المعدات والاستدعاء تلقائيًا عند إنشاء حساب.', 'As guest: the code is saved on your device, gold is added now, and gear/summon apply automatically when you register.')}</p>`}
+      <div class="actions">
+        <button class="big ghost" data-hq-go="world">🗺️ ${L('غرفة المهام', 'Mission room')}</button>
+        <button class="big ghost" data-hq-go="bag">🛒 ${L('المتجر والمعدات', 'Shop & gear')}</button>
+        <button class="big ghost" data-hq-go="summons">🐉 ${L('الاستدعاءات', 'Summons')}</button>
+        <button class="big ghost" data-hq-go="events">🎉 ${L('الفعاليات', 'Events')}</button>
+      </div></div>`;
+  }
+  function bindHq() {
+    document.querySelectorAll('[data-hq-go]').forEach(b => { b.onclick = () => { tab = b.dataset.hqGo; render(); }; });
+    const btn = $('#redeemBtn'), input = $('#redeemInput'), msg = $('#redeemMsg');
+    if (!btn || !input) return;
+    const submit = async () => {
+      const code = input.value.trim().toUpperCase().replace(/\s+/g, '');
+      if (!code) { msg.textContent = '⚠️ ' + L('اكتب الكود أولًا.', 'Type the code first.'); return; }
+      AudioFX.ensure();
+      if (account) { msg.textContent = '⏳ ' + L('جارٍ التحقق...', 'Checking...'); meta('redeem_code', { code }); return; }
+      const used = guestCodes();
+      if (used.includes(code)) { msg.textContent = '⚠️ ' + L('استعملت هذا الكود من قبل على هذا الجهاز.', 'You already used this code on this device.'); return; }
+      if (!(code in GUEST_CODES)) { msg.textContent = '⚠️ ' + L('الكود غير صحيح. تأكد من كتابته كما هو.', 'Invalid code. Check the spelling.'); return; }
+      used.push(code); localStorage.setItem('shinobi-guest-codes', JSON.stringify(used));
+      profile.gold += GUEST_CODES[code]; saveProfile(); AudioFX.sfx('win');
+      msg.textContent = `🎉 ${L('نجح! أُضيف', 'Success! Added')} 🪙${GUEST_CODES[code]} — ${L('أنشئ حسابًا لتطبيق المعدات والاستدعاء أيضًا.', 'register to also apply the gear and summon.')}`;
+      toast('🎁 ' + code);
+    };
+    btn.onclick = submit;
+    input.addEventListener('keydown', e => { if (e.key === 'Enter') submit(); });
+  }
   function render() {
     renderNav();
     const tabsEl = $('#metaTabs'), body = $('#metaBody'), title = $('#metaTitle');
@@ -121,14 +171,15 @@ const MetaUI = (() => {
     tabsEl.innerHTML = TABS.map(([id, icon, ar, en]) =>
       `<button class="chip btn ${id === tab ? 'selected' : ''}" data-tab="${id}">${icon} ${L(ar, en)}</button>`).join('');
     tabsEl.querySelectorAll('[data-tab]').forEach(b => { b.onclick = () => { tab = b.dataset.tab; render(); }; });
-    if (!account) { body.innerHTML = guestHtml(); bindGuest(); return; }
+    if (!account) { body.innerHTML = (tab === 'hq' ? hqHtml() : '') + guestHtml(); bindHq(); bindGuest(); return; }
     if (!catalogs) { body.innerHTML = `<p class="sub">${L('جارٍ التحميل...', 'Loading...')}</p>`; return; }
     body.innerHTML = ({
+      hq: hqHtml,
       account: accountHtml, bag: bagHtml, world: worldHtml, summons: summonsHtml,
       social: socialHtml, clan: clanHtml, mail: mailHtml, achievements: achievementsHtml,
       pvp: pvpHtml, events: eventsHtml,
     }[tab] || accountHtml)();
-    bindBody();
+    bindBody(); bindHq();
   }
 
   function accountHtml() {

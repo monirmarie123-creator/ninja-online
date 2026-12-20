@@ -85,7 +85,12 @@ const T = {
   lobbyArena:['الأرينا','Arena'], lobbyArenaSub:['فريق ضد فريق','Team vs team'], lobbyShop:['المتجر والحقيبة','Shop & Bag'], lobbyShopSub:['معدات وأدوات','Gear and items'],
   lobbySkills:['المهارات','Skills'], lobbySkillsSub:['شجرة المهارات','Skill tree'], lobbyTeam:['الفريق','Team'], lobbyTeamSub:['اختر رفيقين','Pick 2 companions'],
   lobbyQuests:['المهام والعالم','Quests & World'], lobbyQuestsSub:['مناطق ومهام يومية','Regions and daily quests'], lobbySettingsSub:['الصوت واللغة والجودة','Sound, language, quality'],
-  weekendEvent:['حدث نهاية الأسبوع: خبرة ×2 • ذهب ×2','Weekend Event: Double EXP • Double Gold'], rotateTitle: ['دوّر هاتفك للوضع الأفقي', 'Rotate your phone to landscape'], rotateSub: ['القتال مصمم بالعرض لتجربة أقوى وأوضح.', 'Battle is designed wide for a stronger, clearer experience.'], rotateContinue: ['العب بالطول على أي حال', 'Play in portrait anyway'],
+  weekendEvent:['حدث نهاية الأسبوع: خبرة ×2 • ذهب ×2','Weekend Event: Double EXP • Double Gold'],
+  lobbyHq:['المقر والأكواد','Headquarters & Codes'], lobbyHqSub:['أكواد مكافآت ومعدات واستدعاء','Redeem codes, gear & summons'],
+  lobbyMissions:['غرفة المهام','Mission Room'], lobbySummons:['الاستدعاءات','Summons'], lobbySummonsSub:['مخلوقات تقاتل معك','Creatures that fight with you'],
+  lobbyClan:['العشيرة','Clan'], lobbyClanSub:['العب مع عشيرتك','Play with your clan'],
+  lobbyEvents:['الفعاليات','Events'], lobbyEventsSub:['مكافآت مضاعفة وهدايا','Double rewards & gifts'],
+  festivalBanner:['مهرجان ضوء القمر: كود MOONLIGHT2026 في المقر 🎁','Moonlight Festival: code MOONLIGHT2026 at HQ 🎁'], rotateTitle: ['دوّر هاتفك للوضع الأفقي', 'Rotate your phone to landscape'], rotateSub: ['القتال مصمم بالعرض لتجربة أقوى وأوضح.', 'Battle is designed wide for a stronger, clearer experience.'], rotateContinue: ['العب بالطول على أي حال', 'Play in portrait anyway'],
 };
 const t = k => (T[k] ? T[k][lang === 'ar' ? 0 : 1] : k);
 const elName = e => lang === 'ar' ? ELEMENTS[e].name : ELEMENTS[e].nameEn;
@@ -121,7 +126,7 @@ function renderProfileChip() {
   chip.classList.remove('hidden');
   chip.textContent = `${ELEMENTS[profile.element].icon} ${t('level')} ${profile.level} • ⭐ ${profile.xp} • 🪙 ${profile.gold} • 🏆 ${profile.wins}`;
   const lc = $('#lobbyChar'); if (lc) lc.src = CUT[profile.gender === 'female' ? 'female' : 'male'];
-  const wb = $('#weekendBanner'); if (wb) { const d = new Date().getDay(); wb.classList.toggle('hidden', !(d === 5 || d === 6 || d === 0)); }
+  const wb = $('#eventBannerText'); if (wb) { const d = new Date().getDay(); wb.textContent = (d === 5 || d === 6 || d === 0) ? t('weekendEvent') + ' • MOONLIGHT2026 🎁' : t('festivalBanner'); }
   const lp = $('#lobbyProfile'); if (lp) lp.textContent = `${profile.name || t('you')} • ${ELEMENTS[profile.element].icon} ${t('level')} ${profile.level} • ⭐ ${profile.xp} • 🪙 ${profile.gold}`;
 }
 
@@ -833,7 +838,16 @@ function init() {
   $('#musicVol').oninput = e => { AudioFX.musicVol = e.target.value / 100; localStorage.setItem('shinobi-music-vol', String(AudioFX.musicVol)); AudioFX.ensure(); AudioFX.applyVolumes(); };
   $('#sfxVol').oninput = e => { AudioFX.sfxVol = e.target.value / 100; localStorage.setItem('shinobi-sfx-vol', String(AudioFX.sfxVol)); AudioFX.ensure(); AudioFX.applyVolumes(); AudioFX.sfx('tap'); };
   $('#muteCheck').onchange = e => { AudioFX.ensure(); AudioFX.setMuted(e.target.checked); };
-  document.body.addEventListener('pointerdown', () => { AudioFX.ensure(); AudioFX.music(state && state.phase === 'battle' ? 'battle' : 'lobby'); }, { once: true });
+  const unlockAudio = () => {
+    const wasMode = AudioFX.mode;
+    if (AudioFX.ensure() && AudioFX.ctx && AudioFX.ctx.state === 'running') {
+      document.body.removeEventListener('pointerdown', unlockAudio);
+      document.body.removeEventListener('touchend', unlockAudio);
+      AudioFX.mode = null; AudioFX.music(state && state.phase === 'battle' ? 'battle' : (wasMode || 'lobby'));
+    }
+  };
+  document.body.addEventListener('pointerdown', unlockAudio);
+  document.body.addEventListener('touchend', unlockAudio);
   $('#nameInput').addEventListener('input', e => { profile.name = e.target.value.trim(); renderPreview(); saveProfile(); });
   $('#createArenaBtn').onclick = () => createRoom('arena');
   $('#createCoopBtn').onclick = () => createRoom('coop');

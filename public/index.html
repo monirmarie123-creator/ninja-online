@@ -77,16 +77,26 @@
           <div id="lobbyProfile" class="chip"></div>
         </div>
         <img id="lobbyChar" src="assets/cut/hero-male.webp" alt="">
-        <div id="weekendBanner" class="hidden">🎉 <span data-i18n="weekendEvent">حدث نهاية الأسبوع: خبرة ×2 • ذهب ×2</span></div>
-        <button class="hotspot primary-hot" data-lobby="solo" style="left:86%;top:30%"><span class="hs-icon">🗡️</span><span data-i18n="lobbySolo">المغامرة الفردية</span></button>
-        <button class="hotspot" data-lobby="arena" style="left:52%;top:60%"><span class="hs-icon">⚔️</span><span data-i18n="lobbyArena">الأرينا</span></button>
-        <button class="hotspot" data-lobby="skills" style="left:25%;top:26%"><span class="hs-icon">🏫</span><span data-i18n="lobbySkills">الأكاديمية</span></button>
-        <button class="hotspot" data-lobby="bag" style="left:24%;top:54%"><span class="hs-icon">🛒</span><span data-i18n="lobbyShop">المتجر</span></button>
-        <button class="hotspot" data-lobby="world" style="left:85%;top:56%"><span class="hs-icon">🗺️</span><span data-i18n="lobbyQuests">السوق والمهام</span></button>
-        <button class="hotspot" data-lobby="online" style="left:64%;top:24%"><span class="hs-icon">🌐</span><span data-i18n="lobbyOnline">الأونلاين</span></button>
-        <button class="hotspot" data-lobby="team" style="left:9%;top:84%"><span class="hs-icon">👥</span><span data-i18n="lobbyTeam">الفريق</span></button>
+        <button id="weekendBanner" data-lobby="hq">🎉 <span id="eventBannerText">مهرجان ضوء القمر: كود MOONLIGHT2026 في المقر 🎁</span></button>
+        <button class="hotspot primary-hot" data-lobby="solo" style="left:82%;top:34%"><span class="hs-icon">🗡️</span><span data-i18n="lobbySolo">المغامرة الفردية</span></button>
+        <button class="hotspot" data-lobby="hq" style="left:50%;top:22%"><span class="hs-icon">🏯</span><span data-i18n="lobbyHq">المقر والأكواد</span></button>
+        <button class="hotspot" data-lobby="arena" style="left:20%;top:38%"><span class="hs-icon">⚔️</span><span data-i18n="lobbyArena">الأرينا</span></button>
         <button class="hotspot hs-gear" data-lobby="settings" style="left:95%;top:8%"><span class="hs-icon">⚙️</span></button>
       </div>
+      <nav class="village-grid" aria-label="Village">
+        <button class="village-card primary-card" data-lobby="solo"><span class="vc-icon">🗡️</span><strong data-i18n="lobbySolo">المغامرة الفردية</strong><small data-i18n="lobbySoloSub">العب وحدك ضد الوحوش — الأساس</small></button>
+        <button class="village-card" data-lobby="world"><span class="vc-icon">📜</span><strong data-i18n="lobbyMissions">غرفة المهام</strong><small data-i18n="lobbyQuestsSub">مناطق ومهام يومية</small></button>
+        <button class="village-card" data-lobby="hq"><span class="vc-icon">🏯</span><strong data-i18n="lobbyHq">المقر والأكواد</strong><small data-i18n="lobbyHqSub">أكواد مكافآت ومعدات واستدعاء</small></button>
+        <button class="village-card" data-lobby="bag"><span class="vc-icon">🛒</span><strong data-i18n="lobbyShop">المتجر والحقيبة</strong><small data-i18n="lobbyShopSub">معدات وأدوات</small></button>
+        <button class="village-card" data-lobby="summons"><span class="vc-icon">🐉</span><strong data-i18n="lobbySummons">الاستدعاءات</strong><small data-i18n="lobbySummonsSub">مخلوقات تقاتل معك</small></button>
+        <button class="village-card" data-lobby="arena"><span class="vc-icon">⚔️</span><strong data-i18n="lobbyArena">الأرينا</strong><small data-i18n="lobbyArenaSub">فريق ضد فريق</small></button>
+        <button class="village-card" data-lobby="online"><span class="vc-icon">🌐</span><strong data-i18n="lobbyOnline">الأونلاين مع الأصدقاء</strong><small data-i18n="lobbyOnlineSub">اختياري — ادعُ صديقك</small></button>
+        <button class="village-card" data-lobby="clan"><span class="vc-icon">🛡️</span><strong data-i18n="lobbyClan">العشيرة</strong><small data-i18n="lobbyClanSub">العب مع عشيرتك</small></button>
+        <button class="village-card" data-lobby="team"><span class="vc-icon">👥</span><strong data-i18n="lobbyTeam">الفريق</strong><small data-i18n="lobbyTeamSub">اختر رفيقين</small></button>
+        <button class="village-card" data-lobby="skills"><span class="vc-icon">🏫</span><strong data-i18n="lobbySkills">الأكاديمية والمهارات</strong><small data-i18n="lobbySkillsSub">شجرة المهارات</small></button>
+        <button class="village-card" data-lobby="events"><span class="vc-icon">🎉</span><strong data-i18n="lobbyEvents">الفعاليات</strong><small data-i18n="lobbyEventsSub">مكافآت مضاعفة وهدايا</small></button>
+        <button class="village-card" data-lobby="settings"><span class="vc-icon">⚙️</span><strong data-i18n="settings">الإعدادات</strong><small data-i18n="lobbySettingsSub">الصوت واللغة والجودة</small></button>
+      </nav>
       <div class="create-grid">
         <div class="preview" id="charPreview"></div>
         <div class="form">
