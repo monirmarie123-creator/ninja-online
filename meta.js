@@ -774,7 +774,7 @@ function onBattleFinish(room, ctx) {
     if (won) {
       a.wins += 1;
       questProgress(a, 'win_any', 1);
-      if (room.mode === 'coop' || room.mode === 'solo') { if (room.mode === 'coop') { a.stats.coopWins += 1; questProgress(a, 'win_coop', 1); } a.stats.bossKills += 1; questProgress(a, 'boss_kill', 1); }
+      if (room.mode === 'coop') { a.stats.coopWins += 1; questProgress(a, 'win_coop', 1); a.stats.bossKills += 1; questProgress(a, 'boss_kill', 1); } else if (room.mode === 'solo' && room.missionId === 'zaroth') { a.stats.bossKills += 1; questProgress(a, 'boss_kill', 1); }
       else { a.stats.pvpWins += 1; questProgress(a, 'win_pvp', 1); }
     } else a.losses += 1;
     if (room.mode === 'arena') {

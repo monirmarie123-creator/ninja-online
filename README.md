@@ -180,3 +180,6 @@ ninja-online/
 - شاشة بداية (Splash) جديدة: عنوان SHINOBI LEGENDS، قمر وغابة بامبو وبوابة وفوانيس متحركة، بطل وفريقه، أزرار العب الآن / تسجيل الدخول / ضيف / كيف تلعب.
 - إعادة رسم كل الشخصيات (لاعب/رفقاء/أعداء/زعيم/NPC) بوجوه أنمي مفصلة وشعر طبقي وأسلحة مميزة وتظليل خلوي وتعابير.
 - New splash screen (animated bamboo/moon/torii/lanterns, hero team, Play/Login/Guest/How-to-play) and a full character-art redraw (detailed anime faces, layered hair, distinct weapons, cel shading, expressions).
+
+## 2026-12-20 update
+Full-screen anime town lobby, true solo 1v1 with free mission/difficulty/element/loadout choice, 6-chapter story with dialogue, Luma pet progression/evolution, academy beginner training, combat timeline + Attack/Charge/Run/Skip, and profile element-point allocation. See `SHINOBI_LEGENDS_STATUS.md` for details and honest limitations.

@@ -145,3 +145,16 @@
 - الاختبارات: `npm test` ناجحة كلها بما فيها 4 فحوص جديدة للأكواد (منح الطقم/الاستدعاء/العملة، منع التكرار، رفض الكود الخاطئ، تطبيق كود الضيف عند التسجيل) وبقاء الأكواد المستعملة بعد إعادة تشغيل الخادم. فحص محلي فعلي: `/health` سليم والصفحة والملفات والأصول تُقدَّم 200.
 - ما تبقى بصدق: لم يُنشر هذا التحديث بعد (النشر إلى GitHub/Render بيد الوكيل الرئيسي/Monir)، والصوت/اللمس على iPhone حقيقي لم يُختبرا في هذه البيئة، وقاعدة JSON على Render المجاني ما زالت مؤقتة.
 - ملفات النشر المعدلة: `meta.js`, `public/index.html`, `public/app.js`, `public/meta.js`, `public/style.css`, `test/multiplayer.test.js`, `SHINOBI_LEGENDS_STATUS.md`. لا ملفات جديدة ولا أصول جديدة.
+
+## 2026-12-20 — Anime town, freedom, story, pet, training, profile
+- Lobby town fills the full screen in portrait (`town-portrait.webp`) and landscape (`town-landscape.webp`), with parchment building hotspots and no beige tile grid/dark empty space. Compact HUD, non-overlapping event banner, standing player, golden turn ring instead of orange rectangle.
+- Visual style shifted to original colorful 2D anime/cartoon: cel-shaded heroes/companions/enemies/monsters/boss and Luma pet evolutions as transparent cutouts in `public/assets/cut/`.
+- Solo freedom: six free missions in any order, difficulty, element, up-to-3 ninjutsu loadout, optional companion or pet (both off by default), default true 1v1, flee and return-to-village anytime. Team battles remain arena/co-op/online.
+- Combat: bottom next-turn timeline with portraits, core Attack/Charge/Run/Skip, skill icons with CP cost + cooldown badges, hand seals before ninjutsu, attacker runs to target/hits/returns, HP/CP plates, status icons, damage numbers.
+- Story restored as primary solo mode: 6 original Moonlight Village vs Shadow Clan/Zaroth chapters, Arabic/English intro dialogue with anime portraits and NPCs, sequential chapter unlocks, boss finale, saved progress/outro. Free missions remain available.
+- Pet: Luma unlocks at player level 5, own XP/level/stats, evolution at pet levels 5 and 10, optional solo toggle, auto attack/heal assist, pet garden view/feed/train/upgrade. Guest pet/story/profile progress is local-profile saved.
+- Academy beginner training: guided dummy battle (attack, charge, ninjutsu+seals, defend, flee), skip option, replayable, rewards.
+- Profile: parchment character profile with HP/CP/XP bars, agility/crit/dodge, element-point allocation (3 points/level, server-validated cap and stat bonuses), bottom Profile/Pets/Gear/Jutsu/Talent/Option menu.
+- Tests: `npm test` all passed after these changes (59 checks), including solo 1v1 completion, optional pet vs boss, flee, and training dummy. Local HTTP asset checks returned 200. Not deployed in this subagent pass; real iPhone sound/touch still needs Monir's confirmation.
+- Mission room: parchment grade scrolls with Story/Daily/Special/TP Training/Grade C/B/A tabs, suggested level + XP/gold per mission, locked greyed story/grade entries, pagination, and optional recruit slots (companion/pet/online friend) with solo 1v1 default.
+- Progression: new players start with academy training; story/missions and arena/online/co-op/clan show locks with requirement text until training is completed or skipped, then full freedom. Existing progressed players are grandfathered by level/wins/story/solo progress and are not re-locked.

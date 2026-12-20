@@ -114,6 +114,21 @@ const COOP_ENEMIES = [
   { key: 'boss', name: 'ملك الظلال زاروث', nameEn: 'Zaroth, Shadow King', icon: '👹', role: 'attacker', gender: 'male', color: '#3a0ca3', hp: 780, attack: 23, defense: 6, speed: 11, element: 'fire' },
 ];
 
+const SOLO_MISSIONS = [
+  { stage: 0, id: 'training', key: 'scout', name: 'دمية التدريب', nameEn: 'Training Dummy', icon: '🎯', role: 'defender', gender: 'male', color: '#8d6e63', hp: 95, attack: 5, defense: 1, speed: 5, element: 'earth', reward: { xp: 30, gold: 40 } },
+  { stage: 1, id: 'scout', key: 'scout', name: 'كشاف الظلال', nameEn: 'Shadow Scout', icon: '🥷', role: 'attacker', gender: 'male', color: '#2d6a4f', hp: 110, attack: 9, defense: 3, speed: 13, element: 'wind', reward: { xp: 45, gold: 60 } },
+  { stage: 2, id: 'wolf', key: 'minion', name: 'ذئب الظلال', nameEn: 'Shadow Wolf', icon: '🐺', role: 'attacker', gender: 'male', color: '#343a40', hp: 155, attack: 12, defense: 4, speed: 14, element: 'wind', reward: { xp: 60, gold: 80 } },
+  { stage: 3, id: 'guard', key: 'guard', name: 'حارس الظلال', nameEn: 'Shadow Guard', icon: '🛡️', role: 'defender', gender: 'male', color: '#495057', hp: 215, attack: 13, defense: 8, speed: 9, element: 'earth', reward: { xp: 80, gold: 105 } },
+  { stage: 4, id: 'captain', key: 'elite', name: 'قائد الظلال', nameEn: 'Shadow Captain', icon: '🗡️', role: 'defender', gender: 'female', color: '#6a040f', hp: 265, attack: 16, defense: 7, speed: 11, element: 'fire', reward: { xp: 105, gold: 140 } },
+  { stage: 5, id: 'oni', key: 'oni', name: 'أوني الظلال', nameEn: 'Shadow Oni', icon: '👹', role: 'attacker', gender: 'male', color: '#9d0208', hp: 345, attack: 19, defense: 6, speed: 9, element: 'earth', reward: { xp: 135, gold: 180 } },
+  { stage: 6, id: 'zaroth', key: 'boss', name: 'ملك الظلال زاروث', nameEn: 'Zaroth, Shadow King', icon: '👑', role: 'attacker', gender: 'female', color: '#3a0ca3', hp: 465, attack: 22, defense: 8, speed: 12, element: 'fire', reward: { xp: 180, gold: 250 } },
+];
+const DIFFICULTIES = {
+  easy: { hp: 0.75, attack: 0.8, reward: 0.8 },
+  normal: { hp: 1, attack: 1, reward: 1 },
+  hard: { hp: 1.35, attack: 1.22, reward: 1.6 },
+};
+
 const rooms = new Map();
 function randCode() {
   const chars = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -136,6 +151,11 @@ function sanitizePlayer(input) {
     element: ELEMENTS.includes(p.element) ? p.element : 'fire',
     color: COLORS.includes(p.color) ? p.color : COLORS[0],
     level: clampLevel(p.level),
+    loadout: Array.isArray(p.loadout) ? [...new Set(p.loadout.filter(x => typeof x === 'string'))].slice(0, 3) : [],
+    soloCompanion: !!p.soloCompanion,
+    soloCompanionId: COMPANIONS.some(c => c.id === p.soloCompanionId) ? p.soloCompanionId : team[0],
+    elementPoints: (() => { const raw = p.elementPoints || {}; const out = {}; let total = 0; for (const el of ELEMENTS) { out[el] = Math.min(30, Math.max(0, parseInt(raw[el], 10) || 0)); total += out[el]; } const cap = Math.max(0, (clampLevel(p.level) - 1) * 3); if (total > cap) { let excess = total - cap; for (const el of ELEMENTS) { const cut = Math.min(out[el], excess); out[el] -= cut; excess -= cut; if (!excess) break; } } return out; })(),
+    petEnabled: !!p.petEnabled, petLevel: Math.min(20, Math.max(1, parseInt(p.petLevel, 10) || 1)),
     team, ready: false, connected: true, ws: null, disconnectTimer: null,
     combinedCooldown: 0,
   };
@@ -158,10 +178,20 @@ function makeFighter(owner, def) {
     level: owner.level,
     maxHp: s.maxHp, hp: s.maxHp, maxChakra: s.maxChakra, chakra: Math.floor(s.maxChakra * 0.7),
     attackPower: s.attack, defense: s.defense, speed: s.speed, crit: s.crit, dodge: s.dodge,
-    potions: 3, defending: false, chargeBonus: false, cooldowns: {}, statuses: {}, alive: true,
+    loadout: def.isMain ? (owner.loadout || []) : [], isPet: !!def.isPet, petStage: def.petStage || null, potions: 3, defending: false, chargeBonus: false, cooldowns: {}, statuses: {}, alive: true,
   };
 }
 function applyEquipBonuses(fighter, owner) {
+  if (fighter.isMain && owner && owner.elementPoints) {
+    const pts = owner.elementPoints;
+    fighter.attackPower += pts.fire || 0;
+    fighter.maxHp += (pts.water || 0) * 8 + (pts.earth || 0) * 6; fighter.hp = fighter.maxHp;
+    fighter.maxChakra += (pts.water || 0) * 2; fighter.chakra = Math.floor(fighter.maxChakra * 0.7);
+    fighter.speed += Math.floor((pts.lightning || 0) / 2) + Math.floor((pts.wind || 0) / 3);
+    fighter.crit += (pts.lightning || 0) * 0.004;
+    fighter.defense += Math.floor((pts.earth || 0) / 2);
+    fighter.dodge += (pts.wind || 0) * 0.004;
+  }
   const b = owner && owner.equipBonuses;
   if (!b || !fighter.isMain) return fighter;
   fighter.maxHp += b.hp || 0; fighter.hp = fighter.maxHp;
@@ -177,19 +207,42 @@ function buildTeams(room) {
     p.side = (room.mode === 'coop' || room.mode === 'solo') ? 'players' : 'side' + i;
     p.combinedCooldown = 0;
     room.fighters.push(applyEquipBonuses(makeFighter(p, { id: p.id, name: p.name, gender: p.gender, element: p.element, color: p.color, role: 'attacker', isMain: true }), p));
-    p.team.forEach((cid, j) => {
+    const companionIds = room.mode === 'solo'
+      ? (p.soloCompanion ? [p.soloCompanionId || p.team[0]] : [])
+      : p.team;
+    companionIds.forEach((cid, j) => {
       const c = COMPANIONS.find(x => x.id === cid);
-      room.fighters.push(makeFighter(p, { id: p.id + '-c' + (j + 1), name: c.name, nameEn: c.nameEn, gender: c.gender, element: c.element, color: c.color, role: c.role }));
+      if (c) room.fighters.push(makeFighter(p, { id: p.id + '-c' + (j + 1), name: c.name, nameEn: c.nameEn, gender: c.gender, element: c.element, color: c.color, role: c.role }));
     });
   });
-  if (room.mode === 'coop' || room.mode === 'solo') {
-    const lvlBonus = room.players.reduce((s, p) => s + p.level, 0);
+  if (room.mode === 'solo' && room.players[0] && room.players[0].petEnabled && room.players[0].level >= 5) {
+    const owner = room.players[0];
+    const petLevel = owner.petLevel || 1;
+    const petStage = petLevel >= 10 ? 3 : petLevel >= 5 ? 2 : 1;
+    const pet = makeFighter(owner, { id: owner.id + '-pet', name: 'لوما ثعلب القمر', nameEn: 'Luma, Moon Fox', icon: '🦊', gender: 'female', element: 'wind', color: '#2a9d8f', role: 'support', isPet: true, petStage });
+    pet.level = petLevel;
+    pet.maxHp = 75 + petLevel * 17; pet.hp = pet.maxHp;
+    pet.attackPower = 8 + petLevel * 2; pet.defense = 3 + Math.floor(petLevel / 2); pet.speed = 15;
+    room.fighters.push(pet);
+  }
+  if (room.mode === 'solo') {
+    const mission = SOLO_MISSIONS.find(m => m.id === room.missionId) || SOLO_MISSIONS[Math.min(6, Math.max(1, room.stage || 1)) - 1];
+    const diff = DIFFICULTIES[room.difficulty] || DIFFICULTIES.normal;
+    const playerLevel = room.players[0] ? room.players[0].level : 1;
+    const f = makeFighter({ id: 'enemies', level: playerLevel, side: 'enemies' },
+      { id: 'enemy-' + mission.key, name: mission.name, nameEn: mission.nameEn, icon: mission.icon, gender: mission.gender, element: mission.element, color: mission.color, role: mission.role });
+    f.maxHp = Math.round((mission.hp + playerLevel * 9) * diff.hp);
+    f.attackPower = Math.max(5, Math.round((mission.attack + Math.floor(playerLevel / 2)) * diff.attack));
+    f.defense = mission.defense; f.speed = mission.speed; f.hp = f.maxHp;
+    f.ownerId = null; f.isEnemy = true;
+    room.fighters.push(f);
+  } else if (room.mode === 'coop') {
+    const lvlBonus = room.players.reduce((sum, p) => sum + p.level, 0);
     for (const e of COOP_ENEMIES) {
       const f = makeFighter({ id: 'enemies', level: Math.round(lvlBonus / 2), side: 'enemies' },
         { id: 'enemy-' + e.key, name: e.name, nameEn: e.nameEn, icon: e.icon, gender: e.gender, element: e.element, color: e.color, role: e.role });
       f.maxHp = e.hp + lvlBonus * 10;
       f.attackPower = e.attack + Math.floor(lvlBonus / 2); f.defense = e.defense; f.speed = e.speed;
-      if (room.mode === 'solo') { const st = room.stage || 1; f.maxHp = Math.round(f.maxHp * (0.30 + st * 0.10)); f.attackPower = Math.max(6, Math.round(e.attack * (0.55 + st * 0.12))); }
       f.hp = f.maxHp;
       f.ownerId = null; f.isEnemy = true;
       room.fighters.push(f);
@@ -200,7 +253,7 @@ function buildTeams(room) {
 function publicFighter(f) {
   return {
     id: f.id, ownerId: f.ownerId, side: f.side, isMain: f.isMain, isEnemy: !!f.isEnemy,
-    name: f.name, nameEn: f.nameEn, icon: f.icon, gender: f.gender, element: f.element,
+    name: f.name, nameEn: f.nameEn, icon: f.icon, isPet: !!f.isPet, petStage: f.petStage || null, gender: f.gender, element: f.element,
     color: f.color, role: f.role, level: f.level,
     hp: f.hp, maxHp: f.maxHp, chakra: f.chakra, maxChakra: f.maxChakra,
     attack: f.attackPower, defense: f.defense, speed: f.speed,
@@ -210,11 +263,12 @@ function publicFighter(f) {
   };
 }
 function publicPlayer(p) {
-  return { id: p.id, name: p.name, gender: p.gender, element: p.element, color: p.color, level: p.level, team: p.team, ready: p.ready, connected: p.connected, combinedCooldown: p.combinedCooldown || 0, title: p.title || null, rating: p.rating || null, summon: p.summon || null, summonUsed: !!p.summonUsed, accountId: p.accountId || null };
+  return { id: p.id, name: p.name, gender: p.gender, element: p.element, color: p.color, level: p.level, team: p.team, loadout: p.loadout || [], soloCompanion: !!p.soloCompanion, soloCompanionId: p.soloCompanionId || null, elementPoints: (() => { const raw = p.elementPoints || {}; const out = {}; let total = 0; for (const el of ELEMENTS) { out[el] = Math.min(30, Math.max(0, parseInt(raw[el], 10) || 0)); total += out[el]; } const cap = Math.max(0, (clampLevel(p.level) - 1) * 3); if (total > cap) { let excess = total - cap; for (const el of ELEMENTS) { const cut = Math.min(out[el], excess); out[el] -= cut; excess -= cut; if (!excess) break; } } return out; })(),
+    petEnabled: !!p.petEnabled, petLevel: p.petLevel || 1, elementPoints: p.elementPoints || {}, ready: p.ready, connected: p.connected, combinedCooldown: p.combinedCooldown || 0, title: p.title || null, rating: p.rating || null, summon: p.summon || null, summonUsed: !!p.summonUsed, accountId: p.accountId || null };
 }
 function publicState(room) {
   return {
-    code: room.code, mode: room.mode, stage: room.stage || 1, phase: room.phase, battleId: room.battleId,
+    code: room.code, mode: room.mode, stage: room.stage || 1, missionId: room.missionId || null, difficulty: room.difficulty || 'normal', soloMissions: SOLO_MISSIONS, phase: room.phase, battleId: room.battleId,
     players: room.players.map(publicPlayer),
     fighters: (room.fighters || []).map(publicFighter),
     enemies: (room.fighters || []).filter(f => f.isEnemy).map(publicFighter),
@@ -265,7 +319,7 @@ function startBattle(room) {
   room.winner = null; room.rewards = null; room.log = []; room.logEn = []; room.rewardApplied = false; room.round = 1;
   room.players.forEach(p => { p.summonUsed = false; });
   buildTeams(room);
-  log(room, room.mode === 'solo' ? '⚔️ بدأت مغامرتك الفردية! فريقك ضد الظلال.' : room.mode === 'coop' ? '⚔️ بدأت المهمة المشتركة! فريقاكما ضد الظلال.' : '⚔️ بدأت معركة الأرينا! فريق ضد فريق.', room.mode === 'solo' ? '⚔️ Your solo adventure started! Your team vs the shadows.' : room.mode === 'coop' ? '⚔️ Co-op mission started! Your teams vs the shadows.' : '⚔️ Arena battle started! Team vs team.');
+  log(room, room.mode === 'solo' ? '⚔️ بدأت مواجهة فردية 1 ضد 1! أنت وحدك ضد عدوك.' : room.mode === 'coop' ? '⚔️ بدأت المهمة المشتركة! فريقاكما ضد الظلال.' : '⚔️ بدأت معركة الأرينا! فريق ضد فريق.', room.mode === 'solo' ? '⚔️ Solo 1v1 started! You alone against your enemy.' : room.mode === 'coop' ? '⚔️ Co-op mission started! Your teams vs the shadows.' : '⚔️ Arena battle started! Team vs team.');
   setEvent(room, { kind: 'start' });
   beginRound(room);
   advanceToHuman(room);
@@ -284,15 +338,27 @@ function finishBattle(room, winner) {
   clearTurnTimer(room);
   room.players.forEach(p => { p.ready = false; });
   if (room.mode === 'coop' || room.mode === 'solo') {
-    room.rewards = winner === 'players' ? (room.mode === 'solo' ? { xp: 60, gold: 80 } : { xp: 80, gold: 110 }) : { xp: 12, gold: 8 };
-    log(room, winner === 'players' ? '🏆 انتصر فريقك على الظلال!' : '💀 سقط فريقك... حاول مجددًا.', winner === 'players' ? '🏆 Your team defeated the shadows!' : '💀 Your team fell... try again.');
+    if (room.mode === 'solo' && winner === 'fled') {
+      room.rewards = { xp: 5, gold: 0, fled: true };
+      log(room, '🏃 انسحبت من المواجهة وعدت إلى القرية.', '🏃 You fled the duel and returned to the village.');
+    } else if (room.mode === 'solo') {
+      const mission = SOLO_MISSIONS.find(m => m.id === room.missionId) || SOLO_MISSIONS[0];
+      const diff = DIFFICULTIES[room.difficulty] || DIFFICULTIES.normal;
+      room.rewards = winner === 'players'
+        ? { xp: Math.round(mission.reward.xp * diff.reward), gold: Math.round(mission.reward.gold * diff.reward) }
+        : { xp: 12, gold: 8 };
+      log(room, winner === 'players' ? '🏆 انتصرت في المواجهة الفردية!' : '💀 سقطت في المواجهة... حاول مجددًا أو اختر مهمة أخرى.', winner === 'players' ? '🏆 You won the solo duel!' : '💀 You fell in the duel... retry or choose another mission.');
+    } else {
+      room.rewards = winner === 'players' ? { xp: 80, gold: 110 } : { xp: 12, gold: 8 };
+      log(room, winner === 'players' ? '🏆 انتصر فريقك على الظلال!' : '💀 سقط فريقك... حاول مجددًا.', winner === 'players' ? '🏆 Your team defeated the shadows!' : '💀 Your team fell... try again.');
+    }
   } else {
     const champ = room.players.find(p => p.id === winner);
     room.rewards = { xp: 50, gold: 60 };
     log(room, champ ? `🏆 الفائز: فريق ${champ.name}!` : 'انتهت المعركة.', champ ? `🏆 Winner: team ${champ.name}!` : 'Battle over.');
   }
   const dow = new Date().getDay();
-  if (dow === 5 || dow === 6 || dow === 0) { room.rewards = { xp: room.rewards.xp * 2, gold: room.rewards.gold * 2, weekend: true }; }
+  if (dow === 5 || dow === 6 || dow === 0) { room.rewards = { ...room.rewards, xp: room.rewards.xp * 2, gold: room.rewards.gold * 2, weekend: true }; }
   setEvent(room, { kind: 'finish', winner });
   room.lastActivity = Date.now();
   meta.onBattleFinish(room, META_CTX);
@@ -378,6 +444,10 @@ function advanceToHuman(room) {
       setEvent(room, { kind: 'stun', actorId: f.id });
       endFighterTurn(room, f); room.turnPtr += 1; continue;
     }
+    if (f.isPet) {
+      petAct(room, f);
+      endFighterTurn(room, f); room.turnPtr += 1; continue;
+    }
     if (f.isEnemy) {
       enemyAct(room, f);
       endFighterTurn(room, f); room.turnPtr += 1; continue;
@@ -389,6 +459,21 @@ function advanceToHuman(room) {
   }
 }
 
+function petAct(room, pet) {
+  const owner = room.fighters.find(f => f.id === pet.ownerId && f.alive);
+  const foes = room.fighters.filter(f => f.alive && f.side !== pet.side);
+  if (owner && owner.hp <= owner.maxHp * 0.45) {
+    const heal = Math.round(owner.maxHp * (0.14 + pet.level * 0.008));
+    owner.hp = Math.min(owner.maxHp, owner.hp + heal);
+    log(room, `🦊 ${pet.name} عالجك واستعدت ${heal} صحة!`, `🦊 ${pet.nameEn} healed you for ${heal} HP!`);
+    setEvent(room, { kind: 'pet-heal', actorId: pet.id, targetId: owner.id, amount: heal, icon: '💚', skillName: 'علاج لوما', skillNameEn: 'Luma Heal', element: 'wind' });
+  } else if (foes.length) {
+    const target = foes[0];
+    const res = dealDamage(room, pet, target, pet.attackPower);
+    log(room, `🦊 ${pet.name} هاجم ${target.name} بقوة ${res.amount}${res.crit ? ' (نقدي!)' : ''}${res.dodged ? ' (تفادى)' : ''}!`, `🦊 ${pet.nameEn} attacked ${target.nameEn || target.name} for ${res.amount}${res.crit ? ' (CRIT!)' : ''}${res.dodged ? ' (dodged)' : ''}!`);
+    setEvent(room, { kind: 'pet-attack', actorId: pet.id, targetId: target.id, amount: res.amount, crit: res.crit, dodged: res.dodged, icon: '🦊', skillName: 'مخالب القمر', skillNameEn: 'Moon Claws', element: 'wind' });
+  }
+}
 function enemyAct(room, enemy) {
   const targets = room.fighters.filter(f => f.alive && f.side !== enemy.side);
   if (!targets.length) return;
@@ -411,7 +496,7 @@ function enemyAct(room, enemy) {
 
 function skillFor(fighter, action) {
   const cat = SKILLS[fighter.element];
-  if (action.type === 'ninjutsu') return cat.ninjutsu.find(s => s.id === action.skillId) || null;
+  if (action.type === 'ninjutsu') { const skill = cat.ninjutsu.find(s => s.id === action.skillId) || null; if (skill && fighter.loadout && fighter.loadout.length && !fighter.loadout.includes(skill.id)) return null; return skill; }
   if (action.type === 'taijutsu') return cat.taijutsu;
   if (action.type === 'genjutsu') return cat.genjutsu;
   if (action.type === 'ultimate') return cat.ultimate;
@@ -429,7 +514,12 @@ function applyAction(room, player, action, forced) {
   let target = foes.find(f => f.id === action.targetId) || foes[0] || null;
   let allyTarget = allies.find(f => f.id === action.targetId) || fighter;
 
-  if (type === 'attack') {
+  if (type === 'flee') {
+    if (room.mode !== 'solo') return 'الهروب متاح في المهمات الفردية فقط.';
+    setEvent(room, { kind: 'flee', actorId: fighter.id });
+    finishBattle(room, 'fled');
+    return null;
+  } else if (type === 'attack') {
     if (!target) return 'لا يوجد هدف.';
     const res = dealDamage(room, fighter, target, fighter.attackPower);
     log(room, `🗡️ ${fighter.name} هاجم ${target.name} بقوة ${res.amount}${res.crit ? ' (نقدي!)' : ''}${res.dodged ? ' (تفادى)' : ''}.`, `🗡️ ${fighter.nameEn || fighter.name} attacked ${target.nameEn || target.name} for ${res.amount}${res.crit ? ' (CRIT!)' : ''}${res.dodged ? ' (dodged)' : ''}.`);
@@ -482,6 +572,10 @@ function applyAction(room, player, action, forced) {
       log(room, `💚 ${fighter.name} عالج ${allyTarget.name} واستعاد ${heal} صحة وقوّى هجومه.`, `💚 ${fighter.nameEn || fighter.name} healed ${allyTarget.nameEn || allyTarget.name} for ${heal} HP and boosted attack.`);
       setEvent(room, { kind: 'support', actorId: fighter.id, targetId: allyTarget.id, amount: heal, mode: 'heal', icon: '💚', skillName: 'علاج الحليف', skillNameEn: 'Ally Heal' });
     }
+  } else if (type === 'skip' || type === 'pass') {
+    fighter.chakra = Math.min(fighter.maxChakra, fighter.chakra + 4);
+    log(room, `⏭️ ${fighter.name} تخطى دوره واستعاد قليلًا من الشاكرا.`, `⏭️ ${fighter.nameEn || fighter.name} skipped the turn and recovered a little chakra.`);
+    setEvent(room, { kind: 'skip', actorId: fighter.id });
   } else if (type === 'defend') {
     fighter.defending = true;
     fighter.chakra = Math.min(fighter.maxChakra, fighter.chakra + 8);
@@ -516,9 +610,9 @@ function applyAction(room, player, action, forced) {
   return null;
 }
 
-function createRoom(mode, player, stage) {
+function createRoom(mode, player, stage, options = {}) {
   const room = {
-    code: randCode(), mode: ['coop','solo'].includes(mode) ? mode : 'arena', stage: Math.min(3, Math.max(1, stage|0 || 1)), phase: 'lobby',
+    code: randCode(), mode: ['coop','solo'].includes(mode) ? mode : 'arena', stage: Math.min(6, Math.max(1, stage|0 || 1)), missionId: SOLO_MISSIONS.some(m => m.id === options.missionId) ? options.missionId : null, difficulty: DIFFICULTIES[options.difficulty] ? options.difficulty : 'normal', phase: 'lobby',
     players: [player], fighters: [], turnFighterId: null, turnOwnerId: null,
     turnOrder: [], turnPtr: 0, round: 1, turnTimer: null, turnDeadline: null,
     winner: null, rewards: null, battleId: null, log: [], logEn: [], ranked: false, rewardApplied: false, lastEvent: null,
@@ -548,7 +642,7 @@ function handleMessage(ws, raw) {
     const player = sanitizePlayer(msg.player);
     meta.attachToPlayer(ws, player);
     player.ws = ws;
-    const room = createRoom(msg.mode, player, msg.stage);
+    const room = createRoom(msg.mode, player, msg.stage, msg);
     ws.session = { code: room.code, playerId: player.id };
     log(room, `👋 ${player.name} أنشأ الغرفة بفريقه. شارك الرمز مع صديقك!`, `👋 ${player.name} created the room. Share the code with your friend!`);
     send(ws, { type: 'room_created', code: room.code, playerId: player.id, state: publicState(room) });
@@ -612,11 +706,12 @@ function handleMessage(ws, raw) {
     else broadcast(room);
     return;
   }
-  if (msg.type === 'leave') {
+  if (msg.type === 'leave' || msg.type === 'flee_room') {
+    if (room.phase === 'battle' && room.mode === 'solo') finishBattle(room, 'fled');
     room.players = room.players.filter(p => p.id !== player.id);
     ws.session = {};
-    if (room.phase === 'battle') finishBattle(room, (room.mode === 'coop' || room.mode === 'solo') ? 'enemies' : (room.players[0] ? room.players[0].id : null));
-    else broadcast(room);
+    if (room.phase === 'battle') finishBattle(room, room.mode === 'coop' ? 'enemies' : (room.players[0] ? room.players[0].id : null));
+    else if (room.players.length) broadcast(room);
     return;
   }
   if (msg.type === 'ping') { send(ws, { type: 'pong' }); return; }
@@ -673,4 +768,4 @@ wss.on('connection', ws => {
 if (require.main === module) {
   server.listen(PORT, () => console.log(`🥷 SHINOBI LEGENDS listening on http://localhost:${PORT}`));
 }
-module.exports = { server, rooms, SKILLS, COMPANIONS };
+module.exports = { server, rooms, SKILLS, COMPANIONS, SOLO_MISSIONS, DIFFICULTIES };
