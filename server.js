@@ -109,7 +109,7 @@ const STATUS_META = {
 };
 
 const COOP_ENEMIES = [
-  { key: 'minion', name: 'حارس الظلال', nameEn: 'Shadow Guard', icon: '🥷', role: 'attacker', gender: 'male', color: '#343a40', hp: 300, attack: 15, defense: 4, speed: 12, element: 'wind' },
+  { key: 'minion', name: 'ذئب الظلال', nameEn: 'Shadow Wolf', icon: '🐺', role: 'attacker', gender: 'male', color: '#343a40', hp: 300, attack: 15, defense: 4, speed: 12, element: 'wind' },
   { key: 'elite', name: 'قائد الظلال', nameEn: 'Shadow Captain', icon: '🗡️', role: 'defender', gender: 'female', color: '#495057', hp: 420, attack: 18, defense: 7, speed: 10, element: 'earth' },
   { key: 'boss', name: 'ملك الظلال زاروث', nameEn: 'Zaroth, Shadow King', icon: '👹', role: 'attacker', gender: 'male', color: '#3a0ca3', hp: 780, attack: 23, defense: 6, speed: 11, element: 'fire' },
 ];

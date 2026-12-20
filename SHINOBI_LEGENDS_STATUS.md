@@ -120,3 +120,10 @@
 - أُضيفت شاشة بداية متحركة (قمر/بامبو/بوابة/فوانيس/جبال) بعنوان SHINOBI LEGENDS وفريق البطل وأزرار العب/دخول/ضيف/كيف تلعب، ومعاينة إنشاء حية بالاسم والجنس والعنصر والزي.
 - أُعيد رسم الشخصيات كلها (لاعب/6 رفقاء/أعداء/زعيم زاروث/7 NPC) بوجوه أنمي مفصلة وشعر طبقي وأسلحة مميزة وتظليل وتعبيرات، وخلفيات بامبو أغنى.
 - الاختبارات بعد التحديث: `npm test` ناجحة 49/49 + فحص تقديم العميل و`/health` (200). الصوت/اللمس على آيفون حقيقي ما زال غير مختبَر هنا. لم يُنشر شيء من هذه الجلسة؛ النشر عبر GitHub/Render بيد صاحب الحساب.
+
+## 2026-12-20 battle/lobby fix
+- Battle rebuilt as clean grid (top HUD / arena / bottom actions), portrait rotate prompt + non-overlapping portrait fallback, landscape-first.
+- Detailed generated art for every fighter: heroes, all 6 companions, Shadow Wolf, Shadow Captain, Zaroth, shadow guard/commander/scout, shadow oni. No chibi SVG fighters in opening/creation/room/battle/NPC.
+- Visible animation: idle breathing, active-turn glow, attacker lunges to target, elemental burst ring+particles, hit shake/flash, damage numbers, chakra aura, victory/defeat art.
+- Hand-seal overlay before ninjutsu/ultimate: actor art, spinning seal ring, speed lines, large seal + Arabic/English name, sequence chips lighting per seal.
+- Village lobby hub after opening: key-art hero banner with player character + 8 free-choice cards (Solo primary, Online optional, Arena, Shop/Bag, Skills, Team, Quests/World, Settings).
