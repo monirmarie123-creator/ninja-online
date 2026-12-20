@@ -23,6 +23,9 @@ const ART = { female:'assets/hero-female.webp', male:'assets/hero-male.webp', bo
   yuna:'assets/companion-water.webp', goro:'assets/companion-earth.webp', ren:'assets/companion-wind.webp',
   pet1:'assets/pet-1.webp', pet2:'assets/pet-2.webp', pet3:'assets/pet-3.webp', guard:'assets/enemy-guard.webp', commander:'assets/enemy-commander.webp', scout:'assets/enemy-scout.webp', wolf:'assets/monster-wolf.webp', captain:'assets/enemy-captain.webp', oni:'assets/monster-oni.webp' };
 function artFor(f){ if(!f) return ART.scout;
+  if(f.artKey && ART[f.artKey]) return ART[f.artKey];
+  if(f.kind === 'dummy') return ART.dummy;
+  if(f.kind === 'teacher') return ART.teacher;
   if(f.isPet) return ART['pet' + (f.petStage || 1)];
   if(f.isMain) return ART[f.gender==='female'?'female':'male'];
   const n=(f.nameEn||'');
@@ -35,20 +38,63 @@ function artFor(f){ if(!f) return ART.scout;
   if(/commander|king|lord/i.test(n)) return ART.commander;
   if(/guard|warden/i.test(n)) return ART.guard;
   return ART.scout; }
+ART.dummy = 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 260"><ellipse cx="100" cy="246" rx="62" ry="10" fill="rgba(0,0,0,.35)"/><rect x="94" y="150" width="12" height="92" rx="5" fill="#6d4c2f"/><path d="M40 238 L100 196 L160 238" stroke="#6d4c2f" stroke-width="12" fill="none" stroke-linecap="round"/><rect x="22" y="86" width="156" height="17" rx="8" fill="#8d6e63" transform="rotate(-7 100 94)"/><ellipse cx="100" cy="128" rx="47" ry="58" fill="#e9c46a" stroke="#9c6644" stroke-width="5"/><path d="M58 104 Q100 122 142 104 M54 132 Q100 150 146 132 M62 160 Q100 176 138 160" stroke="#bc8a4a" stroke-width="5" fill="none"/><circle cx="100" cy="128" r="27" fill="#fff3d6" stroke="#c1121f" stroke-width="6"/><circle cx="100" cy="128" r="14" fill="#fff3d6" stroke="#c1121f" stroke-width="5"/><circle cx="100" cy="128" r="5" fill="#c1121f"/><circle cx="100" cy="52" r="31" fill="#f4d58d" stroke="#9c6644" stroke-width="5"/><path d="M72 42 Q100 24 128 42" stroke="#bc8a4a" stroke-width="6" fill="none"/><circle cx="88" cy="50" r="4" fill="#5b3a1e"/><circle cx="112" cy="50" r="4" fill="#5b3a1e"/><path d="M86 66 Q100 73 114 66" stroke="#5b3a1e" stroke-width="4" fill="none" stroke-linecap="round"/></svg>`);
+ART.teacher = ART.ren; ART.bandit = ART.scout; ART.thief = ART.captain; ART.pirate = ART.guard; ART.assassin = ART.commander; ART.dragon = ART.wolf; ART.wolf2 = ART.wolf;
 const CUT = {}; Object.keys(ART).forEach(k=>{ CUT[k]=ART[k].replace('assets/','assets/cut/'); });
 function cutFor(f){ const a=artFor(f); return a.replace('assets/','assets/cut/'); }
 const SEAL_NAMES = { tiger: ['نمر 🐯', 'Tiger'], dragon: ['تنين 🐉', 'Dragon'], snake: ['ثعبان 🐍', 'Snake'], bird: ['طائر 🐦', 'Bird'], ram: ['كبش 🐏', 'Ram'], horse: ['حصان 🐴', 'Horse'], monkey: ['قرد 🐵', 'Monkey'], rat: ['فأر 🐭', 'Rat'], ox: ['ثور 🐂', 'Ox'], boar: ['خنزير بري 🐗', 'Boar'] };
+// Original anime hand-seal poses: each seal = a different two-hand finger configuration.
+const SEAL_POSES = {
+  // [left finger angles, right finger angles, left palm tilt, right palm tilt, glyph]
+  tiger:  [[-38,-14,6,26],[-26,-6,14,34],-16,16,'🐯'],
+  dragon: [[-55,-30,-6,18],[-18,4,26,48],-24,24,'🐉'],
+  snake:  [[-10,2,14,26],[-26,-14,-2,10],8,-8,'🐍'],
+  bird:   [[-62,-40,-18,4],[-4,18,40,62],-30,30,'🐦'],
+  ram:    [[-30,-10,10,30],[-30,-10,10,30],-6,6,'🐏'],
+  horse:  [[-48,-24,0,22],[-22,0,24,48],-18,18,'🐴'],
+  monkey: [[-20,-2,16,34],[-34,-16,2,20],14,-14,'🐵'],
+  rat:    [[-6,6,18,30],[-30,-18,-6,6],4,-4,'🐭'],
+  ox:     [[-42,-18,4,24],[-24,-4,18,42],-12,12,'🐂'],
+  boar:   [[-34,-12,8,28],[-28,-8,12,32],-20,20,'🐗'],
+};
+function sealHandSVG(angles, tilt, flip, skin, sleeve) {
+  const fingers = angles.map((a, i) => {
+    const len = [52, 62, 58, 44][i];
+    return `<g transform="rotate(${a} 60 96)"><rect x="${42 + i * 13}" y="${96 - len}" width="11" height="${len}" rx="5.5" fill="${skin}" stroke="#7c4a21" stroke-width="2.4"/><circle cx="${47.5 + i * 13}" cy="${100 - len}" r="3" fill="#e8a87c"/></g>`;
+  }).join('');
+  return `<g transform="translate(${flip ? 118 : 2} 6) scale(${flip ? -1 : 1} 1) rotate(${tilt} 60 100)">
+    <path d="M28 128 L92 128 L84 164 L36 164 Z" fill="${sleeve}" stroke="#14213d" stroke-width="3"/>
+    <rect x="34" y="82" width="54" height="52" rx="16" fill="${skin}" stroke="#7c4a21" stroke-width="2.6"/>
+    ${fingers}
+    <g transform="rotate(${flip ? 52 : -52} 88 112)"><rect x="82" y="66" width="12" height="48" rx="6" fill="${skin}" stroke="#7c4a21" stroke-width="2.4"/></g>
+    <path d="M44 104 Q60 114 78 104 M46 120 Q61 129 76 120" stroke="#c98a5e" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+  </g>`;
+}
+function sealSVG(seal, small) {
+  const pose = SEAL_POSES[seal] || SEAL_POSES.tiger;
+  return `<svg class="seal-svg${small ? ' small' : ''}" viewBox="0 0 240 176" aria-label="${seal}">
+    <circle cx="120" cy="88" r="80" fill="rgba(20,28,80,.55)" stroke="#ffd60a" stroke-width="3" stroke-dasharray="7 6"/>
+    ${sealHandSVG(pose[0], pose[2], false, '#f2c29b', '#4361ee')}
+    ${sealHandSVG(pose[1], pose[3], true, '#e8b088', '#e63946')}
+    <text x="120" y="168" text-anchor="middle" font-size="26">${pose[4]}</text>
+  </svg>`;
+}
 let SKILLS = null; // from server state; fallback for skill tree before connecting
 const FALLBACK_SKILLS = {
   fire: { ninjutsu: [{ id: 'fire1', name: 'كرة اللهب', nameEn: 'Flame Orb', icon: '🔥', level: 1, cost: 12 }], taijutsu: { name: 'قبضة اللهب', nameEn: 'Flame Fist', icon: '👊', level: 1, cost: 6 }, genjutsu: { name: 'وهم الجمر', nameEn: 'Ember Illusion', icon: '👁️', level: 2, cost: 14 }, ultimate: { name: 'قلب البركان', nameEn: 'Volcano Heart', icon: '🌋', level: 4, cost: 45 } },
 };
 
 const SOLO_MISSIONS = [
+  { stage:1,id:'bandit',name:'زعيم قطاع الطرق',nameEn:'Bandit Chief',icon:'🪓',art:'bandit',level:1,xp:55,gold:85 },
   { stage:1,id:'scout',name:'كشاف الظلال',nameEn:'Shadow Scout',icon:'🥷',art:'scout',level:1,xp:45,gold:60 },
+  { stage:2,id:'thief',name:'لص الفوانيس',nameEn:'Lantern Thief',icon:'🏮',art:'thief',level:2,xp:70,gold:110 },
   { stage:2,id:'wolf',name:'ذئب الظلال',nameEn:'Shadow Wolf',icon:'🐺',art:'wolf',level:2,xp:60,gold:80 },
   { stage:3,id:'guard',name:'حارس الظلال',nameEn:'Shadow Guard',icon:'🛡️',art:'guard',level:3,xp:80,gold:105 },
   { stage:4,id:'captain',name:'قائد الظلال',nameEn:'Shadow Captain',icon:'🗡️',art:'captain',level:4,xp:105,gold:140 },
   { stage:5,id:'oni',name:'أوني الظلال',nameEn:'Shadow Oni',icon:'👹',art:'oni',level:5,xp:135,gold:180 },
+  { stage:4,id:'pirate',name:'قبطانة القراصنة',nameEn:'Pirate Captain',icon:'🏴‍☠️',art:'pirate',level:4,xp:115,gold:175 },
+  { stage:5,id:'assassin',name:'مغتال عشيرة الظلال',nameEn:'Shadow Assassin',icon:'🌑',art:'assassin',level:5,xp:145,gold:200 },
+  { stage:6,id:'dragon',name:'تنين القمر الأسطوري',nameEn:'Legendary Moon Dragon',icon:'🐉',art:'dragon',level:6,xp:210,gold:300 },
   { stage:6,id:'zaroth',name:'ملك الظلال زاروث',nameEn:'Zaroth, Shadow King',icon:'👑',art:'boss',level:6,xp:180,gold:250 },
 ];
 const LOADOUT_SKILLS = {
@@ -63,12 +109,16 @@ const petLevelOf = xp => Math.min(20, 1 + Math.floor(Math.sqrt((xp || 0) / 60)))
 const petStageOf = level => level >= 10 ? 3 : level >= 5 ? 2 : 1;
 const progressionUnlocked = () => !!profile.tutorialDone || profile.level >= 3 || profile.wins > 0 || profile.storyCompleted.length > 0 || (profile.soloStage || 1) > 1;
 const STORY_CHAPTERS = [
- { n:1, mission:'scout', title:'الفصل 1: ظل فوق الأسوار', titleEn:'Chapter 1: Shadow over the Walls', npc:'الحكيم رينجي', npcEn:'Elder Renji', art:'ren', enemyArt:'scout', intro:[['الحكيم رينجي','Elder Renji','ren','اختفت فوانيس ضوء القمر من الأسوار، ووجدنا آثار أقدام غريبة عند البوابة.','The moonlight lanterns vanished from the walls, and strange tracks appeared at the gate.'],['أنت','You','hero','سأتعقب الأثر وحدي. لا أريد أن يخاطر أحد من القرية.','I will follow the trail alone. I will not risk anyone from the village.'],['كشاف الظلال','Shadow Scout','scout','عد إلى بيتك يا نينجا القرية... فالظلال بدأت تستيقظ.','Go home, village ninja... the shadows are waking.']], outro:'هرب الكشاف لكنه ترك ختمًا أسود يحمل علامة ذئب. بدأت خيوط المؤامرة تظهر.' },
- { n:2, mission:'wolf', title:'الفصل 2: ذئب غابة البامبو', titleEn:'Chapter 2: Wolf of the Bamboo Forest', npc:'هانا صيادة القرية', npcEn:'Hana the Hunter', art:'hana', enemyArt:'wolf', intro:[['هانا','Hana','hana','الذئب لا يهاجم عشوائيًا؛ إنه يحرس طريقًا سريًا نحو الجبل.','The wolf is not attacking at random; it guards a secret path to the mountain.'],['أنت','You','hero','إذن سأفتح الطريق بنفسي، وأعرف من أرسله.','Then I will open the path myself and learn who sent it.'],['ذئب الظلال','Shadow Wolf','wolf','عواء الذئب يهز البامبو، وعيناه تلمعان بختم أسود.','The wolf howls through the bamboo, its eyes marked by a black seal.']], outro:'تحرر الذئب من الختم لحظة ثم اختفى. على الطوق وجدتَ اسم «عشيرة الظلال».' },
- { n:3, mission:'guard', title:'الفصل 3: حارس البوابة القديمة', titleEn:'Chapter 3: Guardian of the Old Gate', npc:'ساكي حارسة المكتبة', npcEn:'Saki, Library Keeper', art:'saki', enemyArt:'guard', intro:[['ساكي','Saki','saki','البوابة القديمة تحمي قلب القمر، مصدر نور القرية منذ مئة عام.','The old gate protects the Moon Heart, our village light for a hundred years.'],['أنت','You','hero','لن أسمح لهم بسرقته. افتحي لي سجل الحراس.','I will not let them steal it. Open the guardian records for me.'],['حارس الظلال','Shadow Guard','guard','قلب القمر سيطفئ نوركم ويوقظ ملكنا.','The Moon Heart will extinguish your light and wake our king.']], outro:'سقط الحارس، لكن البوابة كانت مفتوحة من الداخل. الخائن يعرف القرية جيدًا.' },
- { n:4, mission:'captain', title:'الفصل 4: قائدة العاصفة السوداء', titleEn:'Chapter 4: Captain of the Black Storm', npc:'كايتو قائد الدورية', npcEn:'Kaito, Patrol Leader', art:'kaito', enemyArt:'captain', intro:[['كايتو','Kaito','kaito','رصدنا قائدة الظلال قرب السوق. إنها تجمع شظايا قلب القمر.','We spotted the shadow captain near the market. She is gathering Moon Heart shards.'],['أنت','You','hero','سأواجهها وحدي حتى لا تتحول السوق إلى ساحة حرب.','I will face her alone so the market does not become a battlefield.'],['قائدة الظلال','Shadow Captain','captain','شجاعتك جميلة... لكن زاروث لا يرحم الشجعان.','Your courage is admirable... but Zaroth shows no mercy.']], outro:'قبل سقوطها همست القائدة: «الملك نائم تحت العرش الحجري». صار الطريق واضحًا.' },
- { n:5, mission:'oni', title:'الفصل 5: أوني العرش الحجري', titleEn:'Chapter 5: Oni of the Stone Throne', npc:'يونا المعالجة', npcEn:'Yuna the Healer', art:'yuna', enemyArt:'oni', intro:[['يونا','Yuna','yuna','خذ هذه الجرعة. الأوني يحرس مدخل العرش، وضرباته تهز الأرض.','Take this potion. The oni guards the throne entrance, and its blows shake the earth.'],['أنت','You','hero','سأعود بقلب القمر، مهما كان حجم الحارس.','I will return with the Moon Heart, whatever guards it.'],['أوني الظلال','Shadow Oni','oni','لا أحد يعبر إلى الملك النائم!','No one passes to the sleeping king!']], outro:'انكسر باب العرش. من الظلام جاء صوت زاروث: «أخيرًا... نينجا ضوء القمر».' },
- { n:6, mission:'zaroth', title:'الفصل 6: ملك الظلال زاروث', titleEn:'Chapter 6: Zaroth, Shadow King', npc:'الحكيم رينجي', npcEn:'Elder Renji', art:'ren', enemyArt:'boss', intro:[['الحكيم رينجي','Elder Renji','ren','زاروث كان حارس القرية قبل أن يبتلعه ختم الظلام. أنقذ قلبه إن استطعت.','Zaroth once guarded the village before the shadow seal consumed him. Save his heart if you can.'],['أنت','You','hero','لن أقاتل للانتقام... بل ليعيد النور إلى الجميع، حتى زاروث.','I fight not for revenge... but to return light to everyone, even Zaroth.'],['زاروث','Zaroth','boss','تعال يا أسطورة الشينوبي الصغيرة، ودع الظلام يختبر نورك!','Come, little shinobi legend, and let darkness test your light!']], outro:'تحطم ختم الظلام وعاد قلب القمر إلى القرية. صار اسمك أسطورة جديدة في قرية ضوء القمر.' },
+ { n:1, mission:'bandit', title:'الفصل 1: قطاع الطرق عند الجسر', titleEn:'Chapter 1: Bandits at the Bridge', npc:'الحكيم رينجي', npcEn:'Elder Renji', art:'ren', enemyArt:'bandit', intro:[['الحكيم رينجي','Elder Renji','ren','قطاع طرق أغلقوا جسر القرية ويسرقون قوافل الطعام. الناس جائعون يا بني.','Bandits closed the village bridge and steal food caravans. Our people are hungry.'],['أنت','You','hero','سأفتح الجسر وحدي، وأعيد الطعام إلى القرية قبل الغروب.','I will open the bridge alone and return the food before sunset.'],['زعيم قطاع الطرق','Bandit Chief','bandit','هيه! نينجا صغير وحده؟ ادفع ذهبك أو عد باكيًا!','Ha! One little ninja? Pay your gold or go home crying!']], outro:'هرب قطاع الطرق وتركوا خريطة عليها علامة فانوس أسود. من يدفع لهم؟' },
+ { n:2, mission:'thief', title:'الفصل 2: لص فوانيس ضوء القمر', titleEn:'Chapter 2: Thief of the Moon Lanterns', npc:'هانا صيادة القرية', npcEn:'Hana the Hunter', art:'hana', enemyArt:'thief', intro:[['هانا','Hana','hana','اختفت فوانيس ضوء القمر من الأسوار، ووجدت آثار حذاء خفيف فوق السطوح.','The moonlight lanterns vanished from the walls; light footprints cross the rooftops.'],['أنت','You','hero','سأطارد اللص فوق السطوح الليلة.','Tonight I hunt the thief across the rooftops.'],['لص الفوانيس','Lantern Thief','thief','امسكني إن استطعت! الظلال تدفع أكثر من قريتك!','Catch me if you can! The shadows pay better than your village!']], outro:'سقط اللص واعترف: عشيرة الظلال تجمع شظايا قلب القمر. بدأت المؤامرة تتضح.' },
+ { n:3, mission:'wolf', title:'الفصل 3: ذئب غابة البامبو', titleEn:'Chapter 3: Wolf of the Bamboo Forest', npc:'هانا صيادة القرية', npcEn:'Hana the Hunter', art:'hana', enemyArt:'wolf', intro:[['هانا','Hana','hana','الذئب لا يهاجم عشوائيًا؛ إنه يحرس طريقًا سريًا نحو الساحل.','The wolf guards a secret path to the coast.'],['أنت','You','hero','إذن سأفتح الطريق بنفسي، وأعرف من أرسله.','Then I will open the path myself and learn who sent it.'],['ذئب الظلال','Shadow Wolf','wolf','عواء الذئب يهز البامبو، وعيناه تلمعان بختم أسود.','The wolf howls through the bamboo, its eyes marked by a black seal.']], outro:'تحرر الذئب من الختم لحظة ثم اختفى. على الطوق وجدتَ رائحة ملح البحر... واسم سفينة قراصنة.' },
+ { n:4, mission:'pirate', title:'الفصل 4: قراصنة خليج القمر', titleEn:'Chapter 4: Pirates of Moon Bay', npc:'كايتو قائد الدورية', npcEn:'Kaito, Patrol Leader', art:'kaito', enemyArt:'pirate', intro:[['كايتو','Kaito','kaito','سفينة قراصنة رست في الخليج تحمل صناديق بشعار عشيرة الظلال.','A pirate ship anchored in the bay carrying crates marked with the Shadow Clan seal.'],['أنت','You','hero','سأصعد إلى السفينة وحدي قبل أن تبحر بالشظايا.','I will board the ship alone before it sails with the shards.'],['قبطانة القراصنة','Pirate Captain','pirate','على سطح سفينتي؟ البحر سيكون قبرك يا نينجا!','On my deck? The sea will be your grave, ninja!']], outro:'غرقت الصناديق، لكن القبطانة همست: «المغتال قادم إلى قريتك الليلة».' },
+ { n:5, mission:'assassin', title:'الفصل 5: مغتال منتصف الليل', titleEn:'Chapter 5: Midnight Assassin', npc:'ساكي حارسة المكتبة', npcEn:'Saki, Library Keeper', art:'saki', enemyArt:'assassin', intro:[['ساكي','Saki','saki','وجدت رسالة سوداء: مغتال عشيرة الظلال سيضرب الحكيم رينجي عند منتصف الليل.','A black letter: the Shadow Clan assassin will strike Elder Renji at midnight.'],['أنت','You','hero','لن يصل إليه. سأنتظره فوق برج المكتبة.','He will not reach him. I will wait on the library tower.'],['مغتال الظلال','Shadow Assassin','assassin','أنت لست هدفي... لكنك ستكون أول من يسقط.','You are not my target... but you will be the first to fall.']], outro:'اختفى المغتال في الدخان وترك خنجرًا محفورًا عليه: «البوابة القديمة».' },
+ { n:6, mission:'guard', title:'الفصل 6: حارس البوابة القديمة', titleEn:'Chapter 6: Guardian of the Old Gate', npc:'ساكي حارسة المكتبة', npcEn:'Saki, Library Keeper', art:'saki', enemyArt:'guard', intro:[['ساكي','Saki','saki','البوابة القديمة تحمي قلب القمر، مصدر نور القرية منذ مئة عام.','The old gate protects the Moon Heart, our village light for a hundred years.'],['أنت','You','hero','لن أسمح لهم بسرقته. افتحي لي سجل الحراس.','I will not let them steal it. Open the guardian records for me.'],['حارس الظلال','Shadow Guard','guard','قلب القمر سيطفئ نوركم ويوقظ ملكنا.','The Moon Heart will extinguish your light and wake our king.']], outro:'سقط الحارس، لكن البوابة كانت مفتوحة من الداخل. الخائن يعرف القرية جيدًا.' },
+ { n:7, mission:'captain', title:'الفصل 7: قائدة العاصفة السوداء', titleEn:'Chapter 7: Captain of the Black Storm', npc:'كايتو قائد الدورية', npcEn:'Kaito, Patrol Leader', art:'kaito', enemyArt:'captain', intro:[['كايتو','Kaito','kaito','رصدنا قائدة الظلال قرب السوق. إنها تجمع شظايا قلب القمر.','We spotted the shadow captain near the market gathering Moon Heart shards.'],['أنت','You','hero','سأواجهها وحدي حتى لا تتحول السوق إلى ساحة حرب.','I will face her alone so the market does not become a battlefield.'],['قائدة الظلال','Shadow Captain','captain','شجاعتك جميلة... لكن زاروث لا يرحم الشجعان.','Your courage is admirable... but Zaroth shows no mercy.']], outro:'قبل سقوطها همست القائدة: «التنين الأسطوري استيقظ تحت الجبل».' },
+ { n:8, mission:'oni', title:'الفصل 8: أوني العرش الحجري', titleEn:'Chapter 8: Oni of the Stone Throne', npc:'يونا المعالجة', npcEn:'Yuna the Healer', art:'yuna', enemyArt:'oni', intro:[['يونا','Yuna','yuna','خذ هذه الجرعة. الأوني يحرس مدخل العرش، وضرباته تهز الأرض.','Take this potion. The oni guards the throne entrance, and its blows shake the earth.'],['أنت','You','hero','سأعود بقلب القمر، مهما كان حجم الحارس.','I will return with the Moon Heart, whatever guards it.'],['أوني الظلال','Shadow Oni','oni','لا أحد يعبر إلى الملك النائم!','No one passes to the sleeping king!']], outro:'انكسر باب العرش، ومن أعماق الجبل جاء زئير تنين يهز السماء.' },
+ { n:9, mission:'dragon', title:'الفصل 9: تنين القمر الأسطوري', titleEn:'Chapter 9: Legendary Moon Dragon', npc:'يونا المعالجة', npcEn:'Yuna the Healer', art:'yuna', enemyArt:'dragon', intro:[['يونا','Yuna','yuna','التنين الأسطوري نائم منذ ألف عام، وختم الظلام يوقظه غاضبًا!','The legendary dragon slept a thousand years, and the shadow seal wakes it in rage!'],['أنت','You','hero','سأكسر الختم عن قلبه، لا أن أقتله.','I will break the seal on its heart, not kill it.'],['تنين القمر الأسطوري','Legendary Moon Dragon','dragon','زئير التنين يشق الغيوم، ونار القمر تحرق الصخور!','The dragon roar splits the clouds, moonfire melting stone!']], outro:'هدأ التنين وانحنى لك احترامًا. خلفه ظهر عرش زاروث أخيرًا.' },
+ { n:10, mission:'zaroth', title:'الفصل 10: ملك الظلال زاروث', titleEn:'Chapter 10: Zaroth, Shadow King', npc:'الحكيم رينجي', npcEn:'Elder Renji', art:'ren', enemyArt:'boss', intro:[['الحكيم رينجي','Elder Renji','ren','زاروث كان حارس القرية قبل أن يبتلعه ختم الظلام. أنقذ قلبه إن استطعت.','Zaroth once guarded the village before the shadow seal consumed him. Save his heart if you can.'],['أنت','You','hero','لن أقاتل للانتقام... بل ليعيد النور إلى الجميع، حتى زاروث.','I fight not for revenge... but to return light to everyone, even Zaroth.'],['زاروث','Zaroth','boss','تعال يا أسطورة الشينوبي الصغيرة، ودع الظلام يختبر نورك!','Come, little shinobi legend, and let darkness test your light!']], outro:'تحطم ختم الظلام وعاد قلب القمر إلى القرية. صار اسمك أسطورة جديدة في قرية ضوء القمر.' },
 ];
 
 // ---------- i18n ----------
@@ -137,7 +187,7 @@ function applyLang() {
 
 // ---------- profile ----------
 const profile = Object.assign(
-  { name: '', gender: 'male', element: 'fire', color: COLORS[0], xp: 0, gold: 0, wins: 0, team: ['kaito', 'yuna'], rewarded: [], soloStage: 1, storyChapter: 1, storyCompleted: [], pendingStory: null, petXp: 0, soloPet: false, tutorialDone: false, tutorialStep: 0, elementPoints: { fire: 0, water: 0, lightning: 0, earth: 0, wind: 0 }, soloMission: 'scout', soloDifficulty: 'normal', soloCompanion: false, soloCompanionId: 'kaito', loadout: [] },
+  { name: '', gender: 'male', element: 'fire', color: COLORS[0], xp: 0, gold: 0, wins: 0, team: ['kaito', 'yuna'], rewarded: [], soloStage: 1, storyChapter: 1, storyCompleted: [], pendingStory: null, petXp: 0, soloPet: false, tutorialDone: false, tutorialStep: 0, elementPoints: { fire: 0, water: 0, lightning: 0, earth: 0, wind: 0 }, soloMission: 'scout', soloDifficulty: 'normal', soloCompanion: false, soloCompanionId: 'kaito', loadout: [], trainingStage: 0 },
   JSON.parse(localStorage.getItem('ninja-online-profile') || '{}')
 );
 if (!Array.isArray(profile.team) || profile.team.length !== 2) profile.team = ['kaito', 'yuna'];
@@ -148,7 +198,8 @@ if (!['easy','normal','hard'].includes(profile.soloDifficulty)) profile.soloDiff
 profile.soloCompanion = !!profile.soloCompanion;
 if (!profile.tutorialDone && (profile.level >= 3 || profile.wins > 0 || (profile.storyCompleted && profile.storyCompleted.length) || (profile.soloStage || 1) > 1)) profile.tutorialDone = true; // grandfather existing players
 if (!Array.isArray(profile.storyCompleted)) profile.storyCompleted = [];
-profile.storyChapter = Math.min(7, Math.max(1, profile.storyChapter || 1));
+profile.trainingStage = profile.tutorialDone ? 2 : Math.min(2, Math.max(0, profile.trainingStage || 0));
+profile.storyChapter = Math.min(11, Math.max(1, profile.storyChapter || 1));
 profile.petXp = Math.max(0, profile.petXp || 0);
 profile.elementPoints = Object.assign({ fire: 0, water: 0, lightning: 0, earth: 0, wind: 0 }, profile.elementPoints || {}); profile.soloPet = !!profile.soloPet;
 const levelOf = xp => Math.min(20, 1 + Math.floor(Math.sqrt(xp / 50)));
@@ -355,44 +406,122 @@ const AudioFX = {
     const g = this.ctx.createGain(); g.gain.value = vol || 0.25;
     src.connect(f); f.connect(g); g.connect(bus === 'music' ? this.musicGain : this.sfxGain); src.start();
   },
-  sfx(kind) {
+  // --- traditional Japanese instruments (synthesized, no voices) ---
+  shamisen(freq, when, vol) { // plucked 3-string lute: bright attack, fast decay, pick noise
+    if (!this.ensure()) return;
+    const t0 = this.ctx.currentTime + (when || 0);
+    const g = this.ctx.createGain(); g.connect(this.musicGain);
+    g.gain.setValueAtTime(vol || 0.22, t0);
+    g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.42);
+    [1, 2, 3.01].forEach((mul, i) => {
+      const o = this.ctx.createOscillator(); o.type = i === 0 ? 'triangle' : 'square';
+      o.frequency.setValueAtTime(freq * mul, t0);
+      o.frequency.exponentialRampToValueAtTime(freq * mul * 0.995, t0 + 0.4);
+      const og = this.ctx.createGain(); og.gain.value = [1, 0.32, 0.12][i];
+      o.connect(og); og.connect(g); o.start(t0); o.stop(t0 + 0.45);
+    });
+    this.noiseAt(0.035, 0.1, 4200, 'music', when || 0);
+  },
+  taiko(when, vol, deep) { // big drum: deep sine drop + skin noise
+    if (!this.ensure()) return;
+    const t0 = this.ctx.currentTime + (when || 0);
+    const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(deep ? 118 : 152, t0);
+    o.frequency.exponentialRampToValueAtTime(deep ? 44 : 58, t0 + 0.34);
+    g.gain.setValueAtTime(vol || 0.5, t0);
+    g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.42);
+    o.connect(g); g.connect(this.musicGain); o.start(t0); o.stop(t0 + 0.46);
+    this.noiseAt(0.09, 0.16, deep ? 320 : 520, 'music', when || 0);
+  },
+  shakuhachi(freq, dur, when, vol) { // bamboo flute: breathy sine + vibrato + air
+    if (!this.ensure()) return;
+    const t0 = this.ctx.currentTime + (when || 0);
+    const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(freq * 0.985, t0);
+    o.frequency.exponentialRampToValueAtTime(freq, t0 + 0.18);
+    const vib = this.ctx.createOscillator(), vibG = this.ctx.createGain();
+    vib.frequency.value = 5.2; vibG.gain.value = freq * 0.006;
+    vib.connect(vibG); vibG.connect(o.frequency);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(vol || 0.13, t0 + 0.16);
+    g.gain.setValueAtTime(vol || 0.13, t0 + Math.max(0.17, dur - 0.22));
+    g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+    o.connect(g); g.connect(this.musicGain);
+    o.start(t0); o.stop(t0 + dur + 0.05); vib.start(t0 + 0.2); vib.stop(t0 + dur + 0.05);
+    this.noiseAt(Math.min(dur, 0.7), 0.028, 2600, 'music', when || 0);
+  },
+  noiseAt(dur, vol, freq, bus, when) {
+    if (!this.ensure()) return;
+    const t0 = this.ctx.currentTime + (when || 0);
+    const n = Math.floor(this.ctx.sampleRate * dur);
+    const buf = this.ctx.createBuffer(1, n, this.ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+    const src = this.ctx.createBufferSource(); src.buffer = buf;
+    const f = this.ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = freq || 900; f.Q.value = 0.8;
+    const g = this.ctx.createGain(); g.gain.value = vol || 0.2;
+    src.connect(f); f.connect(g); g.connect(bus === 'music' ? this.musicGain : this.sfxGain);
+    src.start(t0);
+  },
+  sfx(kind, element) {
     if (this.muted) return;
-    if (kind === 'tap') this.tone(660, 0.07, 'triangle', 0.12);
-    else if (kind === 'seal') { this.noise(0.08, 0.16, 3200); this.tone(990, 0.06, 'square', 0.05); }
-    else if (kind === 'slash') { this.noise(0.16, 0.3, 2400); this.tone(900, 0.14, 'sawtooth', 0.06, 0, 220); }
+    if (kind === 'tap') this.shamisen(587.33, 0, 0.1);
+    else if (kind === 'seal') { this.noise(0.07, 0.18, 3400); this.tone(1174.66, 0.07, 'triangle', 0.07); }
+    else if (kind === 'slash' || kind === 'whoosh') { this.noise(0.18, 0.32, 2600); this.tone(980, 0.15, 'sawtooth', 0.05, 0, 240); }
+    else if (kind === 'punch') { this.noise(0.12, 0.4, 420); this.tone(150, 0.16, 'sine', 0.38, 0, 58); }
+    else if (kind === 'kick') { this.noise(0.16, 0.42, 300); this.tone(110, 0.22, 'sine', 0.42, 0, 44); }
+    else if (kind === 'launch') {
+      if (element === 'fire') { this.noise(0.5, 0.34, 620); this.tone(180, 0.5, 'sawtooth', 0.1, 0, 720); }
+      else if (element === 'water') { this.noise(0.5, 0.3, 1400); this.tone(420, 0.5, 'sine', 0.14, 0, 180); }
+      else if (element === 'lightning') { this.noise(0.34, 0.36, 5200); this.tone(1560, 0.3, 'square', 0.06, 0, 320); }
+      else if (element === 'earth') { this.noise(0.45, 0.36, 260); this.tone(90, 0.45, 'sine', 0.3, 0, 48); }
+      else { this.noise(0.45, 0.3, 3000); this.tone(660, 0.45, 'triangle', 0.1, 0, 1320); }
+    }
+    else if (kind === 'explode') { this.noise(0.55, 0.5, 240); this.tone(96, 0.55, 'sine', 0.5, 0, 36); this.taiko(0, 0.35, true); }
     else if (kind === 'skill') { this.tone(220, 0.4, 'sawtooth', 0.1, 0, 880); this.noise(0.35, 0.22, 700); }
-    else if (kind === 'ultimate') { this.tone(110, 0.9, 'sawtooth', 0.14, 0, 1320); this.noise(0.7, 0.3, 500); this.tone(55, 0.9, 'sine', 0.3, 0, 165); }
-    else if (kind === 'hit') { this.noise(0.2, 0.35, 300); this.tone(120, 0.22, 'sine', 0.3, 0, 55); }
-    else if (kind === 'charge') { this.tone(110, 0.9, 'sawtooth', 0.1, 0, 660); this.tone(55, 0.9, 'sine', 0.22, 0, 220); }
-    else if (kind === 'potion' || kind === 'heal') { this.tone(520, 0.18, 'sine', 0.16); this.tone(780, 0.24, 'sine', 0.16, 0.14); }
-    else if (kind === 'defend') this.tone(330, 0.2, 'triangle', 0.16);
-    else if (kind === 'win') [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.32, 'triangle', 0.18, i * 0.15));
-    else if (kind === 'lose') [392, 330, 262, 196].forEach((f, i) => this.tone(f, 0.36, 'triangle', 0.16, i * 0.18));
+    else if (kind === 'ultimate') { this.taiko(0, 0.55, true); this.tone(110, 0.9, 'sawtooth', 0.14, 0, 1320); this.noise(0.7, 0.32, 500); }
+    else if (kind === 'hit') { this.noise(0.2, 0.38, 300); this.tone(120, 0.22, 'sine', 0.34, 0, 55); }
+    else if (kind === 'charge') { this.tone(110, 0.9, 'sawtooth', 0.1, 0, 660); this.tone(55, 0.9, 'sine', 0.22, 0, 220); this.shakuhachi(587.33, 0.9, 0, 0.08); }
+    else if (kind === 'potion' || kind === 'heal') { this.shakuhachi(659.25, 0.35, 0, 0.12); this.shakuhachi(880, 0.45, 0.16, 0.12); }
+    else if (kind === 'defend') this.taiko(0, 0.22, false);
+    else if (kind === 'win') [293.66, 440, 587.33, 880].forEach((f, i) => { this.shamisen(f, i * 0.16, 0.24); if (i === 3) this.taiko(i * 0.16, 0.4, true); });
+    else if (kind === 'lose') [440, 392, 311.13, 293.66].forEach((f, i) => this.shakuhachi(f, 0.5, i * 0.22, 0.13));
   },
   music(mode) {
     if (this.mode === mode) return;
     this.mode = mode; this.step = 0;
     if (this.musicTimer) clearInterval(this.musicTimer);
     if (!mode) return;
-    const lobbyScale = [293.66, 311.13, 392, 440, 466.16, 587.33, 622.25, 783.99];
-    const lobbyPattern = [0, -1, 2, -1, 3, 2, 1, -1, 0, -1, 4, 3, 2, 1, -1, -1];
-    const battleBass = [110, 110, 130.81, 110, 98, 98, 146.83, 164.81];
+    // Miyako-bushi (in) scale on D: D Eb G A Bb — classic Japanese minor colour.
+    const IN = [293.66, 311.13, 392.00, 440.00, 466.16, 587.33, 622.25, 783.99, 880.00];
+    // Lobby: calm shamisen phrases + long shakuhachi lines + soft taiko heartbeat.
+    const lobbyShamisen = [0,-1,2,-1,3,-1,2,1, 0,-1,-1,4,-1,3,2,-1, 5,-1,4,3,2,-1,1,-1, 0,-1,2,3,-1,-1,-1,-1];
+    const lobbyFlute = { 0: 5, 16: 4, 24: 3 };
+    // Battle: driving taiko pattern + fast shamisen ostinato + shakuhachi stabs.
+    const battleShamisen = [0,0,2,0, 3,2,1,0, 0,0,2,4, 3,2,1,-1, 5,4,3,2, 3,2,1,0, 2,3,4,3, 2,1,0,-1];
+    const taikoPattern = [2,0,1,0, 2,0,1,1, 2,0,1,0, 2,2,1,0]; // 2=deep don, 1=ka rim
     const tick = () => {
       if (this.muted || !this.ctx) return;
       const s = this.step++;
       if (mode === 'lobby') {
-        const note = lobbyPattern[s % lobbyPattern.length];
-        if (note >= 0) { this.tone(lobbyScale[note], 0.55, 'triangle', 0.13, 0, null, 'music'); this.tone(lobbyScale[note] * 2, 0.3, 'sine', 0.04, 0, null, 'music'); }
-        if (s % 8 === 0) this.tone(82, 0.5, 'sine', 0.2, 0, 48, 'music');
-        if (s % 16 === 12) this.tone(1174.66, 0.8, 'sine', 0.05, 0, null, 'music');
+        const note = lobbyShamisen[s % lobbyShamisen.length];
+        if (note >= 0) this.shamisen(IN[note], 0, 0.2);
+        const fluteNote = lobbyFlute[s % 32];
+        if (fluteNote != null) this.shakuhachi(IN[fluteNote], 2.6, 0, 0.11);
+        if (s % 16 === 0) this.taiko(0, 0.3, true);
+        if (s % 16 === 10) this.taiko(0, 0.14, false);
       } else {
-        this.tone(battleBass[s % battleBass.length], 0.2, 'sawtooth', 0.11, 0, null, 'music');
-        if (s % 2 === 0) this.tone(70, 0.16, 'sine', 0.3, 0, 42, 'music');
-        else this.noise(0.06, 0.1, 6000, 'music');
-        if (s % 8 === 6) this.tone(880, 0.14, 'square', 0.045, 0, 440, 'music');
+        const drum = taikoPattern[s % taikoPattern.length];
+        if (drum === 2) this.taiko(0, 0.52, true);
+        else if (drum === 1) this.taiko(0, 0.3, false);
+        const note = battleShamisen[s % battleShamisen.length];
+        if (note >= 0) this.shamisen(IN[note] * (s % 32 >= 16 ? 2 : 1), 0, 0.19);
+        if (s % 16 === 14) this.shakuhachi(IN[7], 0.55, 0, 0.1);
+        if (s % 32 === 30) this.shakuhachi(IN[5], 0.8, 0, 0.11);
       }
     };
-    this.musicTimer = setInterval(tick, mode === 'lobby' ? 340 : 190);
+    this.musicTimer = setInterval(tick, mode === 'lobby' ? 330 : 168);
   },
   setMuted(m) {
     this.muted = m;
@@ -445,7 +574,7 @@ function onMessage(msg) {
 function myPlayer() { return state && state.players.find(p => p.id === myId); }
 function mySide() {
   const f = state && state.fighters.find(x => x.id === myId);
-  return f ? f.side : (state && (state.mode === 'coop' || state.mode === 'solo') ? 'players' : null);
+  return f ? f.side : (state && (state.mode === 'coop' || state.mode === 'solo' || state.mode === 'team') ? 'players' : null);
 }
 function playerPayload() {
   profile.name = $('#nameInput').value.trim() || 'نينجا';
@@ -467,20 +596,22 @@ function render() {
   else { show('battle'); AudioFX.music(state.phase === 'battle' ? 'battle' : 'lobby'); renderBattle(); }
   if (state.phase === 'finished' && state.battleId && !profile.rewarded.includes(state.battleId)) {
     profile.rewarded.push(state.battleId);
-    const won = (state.mode === 'coop' || state.mode === 'solo') ? state.winner === 'players' : state.winner === myId;
+    const won = (state.mode === 'coop' || state.mode === 'solo' || state.mode === 'team') ? state.winner === 'players' : state.winner === myId;
     if (state.rewards && !(window.MetaUI && MetaUI.account)) {
-      const full = won || state.mode === 'coop' || state.mode === 'solo';
+      const full = won || state.mode === 'coop' || state.mode === 'solo' || state.mode === 'team';
       profile.xp += full ? state.rewards.xp : Math.floor(state.rewards.xp / 3);
       profile.gold += full ? state.rewards.gold : Math.floor(state.rewards.gold / 3);
     }
-    if (won) { profile.wins += 1; if (state.mode === 'solo') { profile.soloStage = Math.max(profile.soloStage || 1, Math.min(7, (state.stage || 1) + 1)); if (profile.soloPet && profile.level >= 5) profile.petXp += state.difficulty === 'hard' ? 60 : 40; if (profile.pendingStory) { const ch = STORY_CHAPTERS.find(x => x.n === profile.pendingStory); if (ch && !profile.storyCompleted.includes(ch.n)) profile.storyCompleted.push(ch.n); profile.storyChapter = Math.max(profile.storyChapter || 1, Math.min(7, profile.pendingStory + 1)); profile.pendingOutro = profile.pendingStory; profile.pendingStory = null; } } }
+    if (won) { profile.wins += 1; if (state.mode === 'solo') { profile.soloStage = Math.max(profile.soloStage || 1, Math.min(7, (state.stage || 1) + 1)); if (profile.soloPet && profile.level >= 5) profile.petXp += state.difficulty === 'hard' ? 60 : 40; if (profile.pendingStory) { const ch = STORY_CHAPTERS.find(x => x.n === profile.pendingStory); if (ch && !profile.storyCompleted.includes(ch.n)) profile.storyCompleted.push(ch.n); profile.storyChapter = Math.max(profile.storyChapter || 1, Math.min(11, profile.pendingStory + 1)); profile.pendingOutro = profile.pendingStory; profile.pendingStory = null; } } }
+    if (state.mode === 'solo' && state.missionId === 'training') { profile.trainingStage = Math.max(profile.trainingStage || 0, 1); }
+    if (state.mode === 'solo' && state.missionId === 'teacher') { profile.trainingStage = 2; profile.tutorialDone = true; }
     saveProfile();
     AudioFX.sfx(won ? 'win' : 'lose');
   }
 }
 
 function renderRoom() {
-  $('#roomTitle').textContent = state.mode === 'coop' ? t('coopRoom') : t('arenaRoom');
+  $('#roomTitle').textContent = state.mode === 'coop' ? t('coopRoom') : state.mode === 'team' ? (lang === 'ar' ? '👥 فريق NPC دون أونلاين' : '👥 Offline NPC Team') : t('arenaRoom');
   $('#roomCode').textContent = state.code;
   const cards = state.players.map(p => `
     <div class="player-card ${p.ready ? 'ready' : ''}">
@@ -503,7 +634,7 @@ function fighterHTML(f, idx, total, isFoe) {
   const chPct = f.maxChakra ? Math.max(0, Math.round(100 * f.chakra / f.maxChakra)) : 0;
   const el = ELEMENTS[f.element] || ELEMENTS.fire;
   const statuses = (f.statuses || []).map(s => `<span title="${lang === 'ar' ? s.name : s.nameEn}">${s.icon}${s.turns}</span>`).join(' ');
-  const big = /Zaroth|wolf|oni|brute/i.test(f.nameEn || '') ? 1.38 : 1;
+  const big = f.kind === 'legendary' ? 1.75 : /Zaroth|wolf|oni|brute|dragon/i.test(f.nameEn || '') ? 1.42 : 1;
   const slots = total <= 1 ? [[9, 15, 1.05]]
     : total === 2 ? [[3, 21, .92], [18, 13, 1.05]]
     : total === 3 ? [[1, 22, .9], [14, 13, 1.06], [26, 23, .9]]
@@ -567,7 +698,7 @@ function renderBattle() {
   renderActions(active, myTurn); renderTutorialBanner();
   const overlay = $('#finishOverlay');
   if (state.phase === 'finished') {
-    const won = (state.mode === 'coop' || state.mode === 'solo') ? state.winner === 'players' : state.winner === myId;
+    const won = (state.mode === 'coop' || state.mode === 'solo' || state.mode === 'team') ? state.winner === 'players' : state.winner === myId;
     $('#finishTitle').textContent = state.winner === 'fled' ? (lang === 'ar' ? '🏃 عدت إلى القرية' : '🏃 Returned to village') : won ? t('victory') : t('defeat');
     const fa = $('#finishArt'); if (fa) fa.src = won ? CUT[profile.gender === 'female' ? 'female' : 'male'] : CUT.oni;
     $('#finishRewards').textContent = state.rewards ? `${t('rewards')}: ⭐ ${state.rewards.xp} ${t('xp')} • 🪙 ${state.rewards.gold} ${t('gold')}` : '';
@@ -575,11 +706,16 @@ function renderBattle() {
   } else overlay.classList.add('hidden');
 }
 
+function skillPicture(icon, element) {
+  const el = ELEMENTS[element] || ELEMENTS.fire;
+  return `<span class="skill-pic" style="--el:${el.color}"><span class="skill-pic-glyph">${icon}</span><span class="skill-pic-shine"></span></span>`;
+}
 function actBtn(action, icon, label, opts = {}) {
   const dis = opts.disabled ? 'disabled' : '';
   const cost = opts.cost != null ? `<span class="cost">${opts.cost}</span>` : ''; const cdBadge = opts.cooldown > 0 ? `<span class="cooldown">⏳${opts.cooldown}</span>` : '';
+  const pic = opts.element ? skillPicture(icon, opts.element) : `<span class="icon">${icon}</span>`;
   return `<button class="act ${opts.cls || ''} ${opts.selected ? 'selected' : ''}" data-action="${action}" ${opts.skill ? `data-skill="${opts.skill}"` : ''} ${dis} title="${label}">
-    ${cost}${cdBadge}<span class="icon">${icon}</span><span class="label">${label}</span></button>`;
+    ${cost}${cdBadge}${pic}<span class="label">${label}</span></button>`;
 }
 
 function renderActions(active, myTurn) {
@@ -595,16 +731,16 @@ function renderActions(active, myTurn) {
   const core = [
     actBtn('attack', '🗡️', t('attack'), { cls: 'core' }),
     actBtn('charge', '💙', t('charge'), { cls: 'core' }),
-    state.mode === 'solo' ? actBtn('flee', '🏃', t('run'), { cls: 'core run' }) : '',
+    (state.mode === 'solo' || state.mode === 'team') ? actBtn('flee', '🏃', t('run'), { cls: 'core run' }) : '',
     actBtn('skip', '⏭️', t('skip'), { cls: 'core' }),
   ].join('');
   bar.innerHTML = core + [
-    actBtn('ninjutsu-menu', ELEMENTS[active.element].icon, t('ninjutsu'), { selected: subMenu === 'ninjutsu' }),
-    actBtn('taijutsu', '👊', t('taijutsu'), { cost: cat.taijutsu.cost, cooldown: cd(cat.taijutsu.id), disabled: skillDis(cat.taijutsu) }),
-    actBtn('genjutsu', '👁️', t('genjutsu'), { cost: cat.genjutsu.cost, cooldown: cd(cat.genjutsu.id), disabled: skillDis(cat.genjutsu) }),
+    actBtn('ninjutsu-menu', ELEMENTS[active.element].icon, t('ninjutsu'), { selected: subMenu === 'ninjutsu', element: active.element }),
+    actBtn('taijutsu', cat.taijutsu.icon || '👊', t('taijutsu'), { cost: cat.taijutsu.cost, cooldown: cd(cat.taijutsu.id), disabled: skillDis(cat.taijutsu), element: active.element }),
+    actBtn('genjutsu', cat.genjutsu.icon || '👁️', t('genjutsu'), { cost: cat.genjutsu.cost, cooldown: cd(cat.genjutsu.id), disabled: skillDis(cat.genjutsu), element: active.element }),
     actBtn('defend', '🛡️', t('defend')),
     actBtn('item', '🧪', t('items') + ' ' + active.potions, { disabled: active.potions <= 0 }),
-    actBtn('ultimate', cat.ultimate.icon, t('ultimate'), { cls: 'ultimate', cost: cat.ultimate.cost, cooldown: cd(cat.ultimate.id), disabled: skillDis(cat.ultimate) }),
+    actBtn('ultimate', cat.ultimate.icon, t('ultimate'), { cls: 'ultimate', cost: cat.ultimate.cost, cooldown: cd(cat.ultimate.id), disabled: skillDis(cat.ultimate), element: active.element }),
     companionsAlive >= 2 ? actBtn('combined', '🌟', t('combined'), { cls: 'combined', cost: 30, disabled: !active.isMain || (me.combinedCooldown || 0) > 0 || active.chakra < 30 }) : '',
     active.role === 'support' ? actBtn('support-menu', '💚', t('support'), { cost: 16, disabled: active.chakra < 16, selected: subMenu === 'support' }) : '',
     active.isMain && me.summon ? actBtn('summon', '🐉', t('summon'), { cls: 'summon', disabled: me.summonUsed }) : '',
@@ -613,7 +749,7 @@ function renderActions(active, myTurn) {
   if (subMenu === 'ninjutsu') {
     const loadout = active.isMain && me.loadout && me.loadout.length ? me.loadout : null;
     sub.innerHTML = cat.ninjutsu.filter(s => !loadout || loadout.includes(s.id)).map(s =>
-      actBtn('ninjutsu', s.icon, lang === 'ar' ? s.name : s.nameEn, { skill: s.id, cost: s.cost, cooldown: cd(s.id), disabled: skillDis(s) })).join('');
+      actBtn('ninjutsu', s.icon, lang === 'ar' ? s.name : s.nameEn, { skill: s.id, cost: s.cost, cooldown: cd(s.id), disabled: skillDis(s), element: active.element })).join('');
     sub.classList.remove('hidden');
   } else if (subMenu === 'support') {
     sub.innerHTML =
@@ -661,20 +797,21 @@ async function animateEvent(ev) {
     const ov = $('#sealOverlay'), big = $('#sealBig'), nm = $('#sealName'), seq = $('#sealSeq'), img = $('#sealActorImg');
     const actorF = state.fighters.find(x => x.id === ev.actorId);
     if (img) img.src = cutFor(actorF);
-    if (seq) seq.innerHTML = ev.seals.map(x => `<span class="seal-chip">${SEAL_NAMES[x] ? SEAL_NAMES[x][lang === 'ar' ? 0 : 1] : x}</span>`).join('');
+    if (seq) seq.innerHTML = ev.seals.map(x => `<span class="seal-chip">${sealSVG(x, true)}<span>${SEAL_NAMES[x] ? SEAL_NAMES[x][lang === 'ar' ? 0 : 1] : x}</span></span>`).join('');
     if (ov) ov.classList.remove('hidden');
     const chips = seq ? seq.querySelectorAll('.seal-chip') : [];
     for (let i = 0; i < ev.seals.length; i++) {
       const seal = ev.seals[i];
-      if (big) { big.textContent = '🤟'; big.classList.remove('seal-pop'); void big.offsetWidth; big.classList.add('seal-pop'); }
+      if (big) { big.innerHTML = sealSVG(seal); big.classList.remove('seal-pop'); void big.offsetWidth; big.classList.add('seal-pop'); }
       if (nm) nm.textContent = SEAL_NAMES[seal] ? SEAL_NAMES[seal][lang === 'ar' ? 0 : 1] : seal;
       if (chips[i]) chips[i].classList.add('lit');
       AudioFX.sfx('seal');
       spawnParticles(actor, 8);
-      await sleep(300);
+      await sleep(240);
     }
-    if (big) big.textContent = '💥';
-    await sleep(220);
+    if (big) big.innerHTML = `<span class="seal-release">${(ELEMENTS[ev.element] || ELEMENTS.fire).icon}</span>`;
+    AudioFX.sfx('launch', ev.element);
+    await sleep(200);
     if (ov) ov.classList.add('hidden');
     actor.classList.remove('sealing');
   }
@@ -686,35 +823,84 @@ async function animateEvent(ev) {
     setTimeout(() => banner.classList.add('hidden'), 1500);
   }
   if (['attack', 'skill', 'ultimate', 'combined', 'pet-attack', 'pet-heal'].includes(ev.kind) && actor && target) {
+    const isTai = ev.category === 'taijutsu' || ev.kind === 'attack' || ev.kind === 'pet-attack';
+    const isNin = !isTai && (ev.category === 'ninjutsu' || ev.category === 'genjutsu' || ev.kind === 'ultimate' || ev.kind === 'combined' || ev.kind === 'skill');
     if (ev.kind === 'combined' && ev.teamIds) ev.teamIds.forEach(id => { const el = fighterEl(id); if (el) { el.classList.add('charging'); setTimeout(() => el.classList.remove('charging'), 900); } });
-    const ar0 = actor.getBoundingClientRect(), tr0 = target.getBoundingClientRect();
+    const ar0 = actor.getBoundingClientRect(), tr0 = target.getBoundingClientRect(), sr0 = stage.getBoundingClientRect();
     const dx = (tr0.left + tr0.width / 2) - (ar0.left + ar0.width / 2);
     const dy = (tr0.top + tr0.height / 2) - (ar0.top + ar0.height / 2);
-    actor.style.zIndex = '12';
-    actor.style.transform = `translate(${dx * 0.68}px, ${dy * 0.68}px) scale(1.14)`;
-    AudioFX.sfx('slash');
-    const proj = document.createElement('div');
-    proj.className = 'projectile';
-    proj.textContent = ev.icon || (ELEMENTS[ev.element] || {}).icon || '💥';
-    proj.style.color = (ELEMENTS[ev.element] || {}).color || '#fff';
-    if (ev.kind === 'ultimate' || ev.kind === 'combined') proj.style.fontSize = '92px';
-    const a = actor.getBoundingClientRect(), tg = target.getBoundingClientRect(), s = stage.getBoundingClientRect();
-    proj.style.left = (a.left - s.left + a.width / 2) + 'px';
-    proj.style.top = (a.top - s.top + 30) + 'px';
-    fx.appendChild(proj);
-    requestAnimationFrame(() => {
-      proj.style.left = (tg.left - s.left + tg.width / 2 - 26) + 'px';
-      proj.style.top = (tg.top - s.top + 40) + 'px';
-    });
-    await sleep(580);
-    proj.textContent = '💥';
-    spawnBurst(target, ev.element, ev.kind === 'ultimate' || ev.kind === 'combined' ? 30 : 18);
-    if (!ev.dodged) { target.classList.add('hurt'); stage.classList.add('shake'); AudioFX.sfx('hit'); }
-    spawnNumber(target, ev.kind === 'pet-heal' ? '+' + ev.amount : ev.dodged ? t('dodge') : '-' + ev.amount + (ev.crit ? ' ' + t('crit') : ''), ev.dodged ? 'dodge' : ev.crit ? 'crit' : '');
-    await sleep(480);
-    proj.remove();
-    target.classList.remove('hurt'); stage.classList.remove('shake');
-    actor.style.transform = ''; actor.style.zIndex = '';
+    const dir = dx >= 0 ? 1 : -1;
+    const impact = async (bigHit) => {
+      spawnBurst(target, ev.element, bigHit ? 32 : 18);
+      if (!ev.dodged) {
+        target.classList.remove('knockback'); void target.offsetWidth;
+        target.style.setProperty('--kb', (dir * (bigHit ? 34 : 20)) + 'px');
+        target.classList.add('hurt', 'knockback'); stage.classList.add('shake');
+      }
+      await sleep(bigHit ? 420 : 300);
+      target.classList.remove('hurt', 'knockback'); stage.classList.remove('shake');
+    };
+    if (isTai) {
+      // Taijutsu: run in, visible punch/kick combo with limb strikes, knockback, run back.
+      actor.style.zIndex = '12';
+      actor.classList.add('tai-running');
+      AudioFX.sfx('whoosh');
+      actor.style.transform = `translate(${dx - dir * Math.min(74, Math.abs(dx) * 0.32)}px, ${dy * 0.82}px) scale(1.12)`;
+      await sleep(400);
+      actor.classList.remove('tai-running');
+      const strikes = ev.kind === 'pet-attack' ? ['🐾', '🐾'] : ['👊', '🦵', '👊'];
+      for (let i = 0; i < strikes.length; i++) {
+        actor.classList.remove('tai-strike'); void actor.offsetWidth;
+        actor.style.setProperty('--strike-x', (dir * (i === 1 ? 20 : 14)) + 'px');
+        actor.classList.add('tai-strike');
+        spawnStrike(target, strikes[i], dir, i);
+        AudioFX.sfx(i === 1 ? 'kick' : 'punch');
+        if (!ev.dodged) { target.classList.remove('knockback'); void target.offsetWidth; target.style.setProperty('--kb', (dir * (14 + i * 8)) + 'px'); target.classList.add('hurt', 'knockback'); }
+        spawnBurst(target, ev.element, 9);
+        await sleep(215);
+        target.classList.remove('hurt', 'knockback');
+      }
+      actor.classList.remove('tai-strike');
+      if (ev.dodged) { target.classList.add('dodge-hop'); setTimeout(() => target.classList.remove('dodge-hop'), 450); }
+      spawnNumber(target, ev.dodged ? t('dodge') : '-' + ev.amount + (ev.crit ? ' ' + t('crit') : ''), ev.dodged ? 'dodge' : ev.crit ? 'crit' : '');
+      await sleep(300);
+      actor.style.transform = ''; actor.style.zIndex = '';
+      await sleep(340);
+    } else if (isNin || ev.kind === 'pet-heal') {
+      // Ninjutsu: caster stays, elemental projectile flies across the arena and explodes.
+      actor.classList.add('casting');
+      const el = ELEMENTS[ev.element] || ELEMENTS.fire;
+      const glyph = ev.kind === 'pet-heal' ? '💚' : (ev.icon || el.icon);
+      const shots = (ev.kind === 'ultimate' || ev.kind === 'combined') ? 3 : 1;
+      AudioFX.sfx('launch', ev.element);
+      const flights = [];
+      for (let i = 0; i < shots; i++) {
+        const proj = document.createElement('div');
+        proj.className = 'projectile proj-' + (ev.element || 'fire');
+        proj.innerHTML = `<span class="proj-core"></span><span class="proj-glyph">${glyph}</span>`;
+        proj.style.color = el.color;
+        proj.style.setProperty('--el', el.color);
+        if (shots > 1) proj.classList.add('proj-big');
+        const sx = ar0.left - sr0.left + ar0.width / 2, sy = ar0.top - sr0.top + ar0.height * 0.34;
+        const tx = tr0.left - sr0.left + tr0.width / 2, ty = tr0.top - sr0.top + tr0.height * 0.36 + (i - (shots - 1) / 2) * 26;
+        proj.style.left = sx + 'px'; proj.style.top = sy + 'px';
+        fx.appendChild(proj);
+        const arc = Math.min(120, Math.abs(tx - sx) * 0.28) + i * 22;
+        const trail = setInterval(() => spawnTrail(proj, el.color), 36);
+        const anim = proj.animate([
+          { transform: 'translate(-50%,-50%) scale(.55) rotate(0deg)', offset: 0 },
+          { transform: `translate(calc(-50% + ${(tx - sx) * 0.5}px), calc(-50% + ${(ty - sy) * 0.5 - arc}px)) scale(1.15) rotate(${dir * 260}deg)`, offset: 0.52 },
+          { transform: `translate(calc(-50% + ${tx - sx}px), calc(-50% + ${ty - sy}px)) scale(1.45) rotate(${dir * 540}deg)`, offset: 1 },
+        ], { duration: 620, delay: i * 130, easing: 'cubic-bezier(.3,.65,.4,1)', fill: 'forwards' });
+        flights.push(anim.finished.catch(() => {}).then(() => { clearInterval(trail); proj.remove(); }));
+      }
+      await Promise.all(flights);
+      actor.classList.remove('casting');
+      AudioFX.sfx(ev.kind === 'pet-heal' ? 'heal' : 'explode');
+      await impact(shots > 1);
+      spawnNumber(target, ev.kind === 'pet-heal' ? '+' + ev.amount : ev.dodged ? t('dodge') : '-' + ev.amount + (ev.crit ? ' ' + t('crit') : ''), ev.kind === 'pet-heal' ? 'heal' : ev.dodged ? 'dodge' : ev.crit ? 'crit' : '');
+      await sleep(260);
+    }
   }
   if (ev.kind === 'charge' && actor) {
     actor.classList.add('charging');
@@ -732,6 +918,37 @@ async function animateEvent(ev) {
   if (ev.kind === 'dot' && target) { spawnNumber(target, '-' + ev.amount, ''); await sleep(300); }
   if (ev.kind === 'defend') { AudioFX.sfx('defend'); await sleep(220); }
   if (ev.kind === 'stun' && actor) { spawnNumber(actor, '💫', 'dodge'); await sleep(380); }
+}
+function spawnStrike(el, glyph, dir, idx) {
+  const stage = $('#stage'), fx = $('#fxLayer');
+  const r = el.getBoundingClientRect(), s = stage.getBoundingClientRect();
+  const d = document.createElement('div');
+  d.className = 'strike-limb';
+  d.textContent = glyph;
+  d.style.left = (r.left - s.left + r.width / 2 - dir * 30) + 'px';
+  d.style.top = (r.top - s.top + r.height * (0.3 + idx * 0.14)) + 'px';
+  d.style.setProperty('--sx', (dir * 52) + 'px');
+  d.style.setProperty('--sr', (dir * (idx === 1 ? -38 : 24)) + 'deg');
+  fx.appendChild(d);
+  setTimeout(() => d.remove(), 380);
+  const lines = document.createElement('div');
+  lines.className = 'impact-lines';
+  lines.style.left = (r.left - s.left + r.width / 2) + 'px';
+  lines.style.top = (r.top - s.top + r.height * (0.32 + idx * 0.14)) + 'px';
+  fx.appendChild(lines);
+  setTimeout(() => lines.remove(), 340);
+}
+function spawnTrail(proj, color) {
+  const fx = $('#fxLayer'), stage = $('#stage');
+  if (!fx || !stage || !proj.isConnected) return;
+  const r = proj.getBoundingClientRect(), s = stage.getBoundingClientRect();
+  const p = document.createElement('div');
+  p.className = 'proj-trail';
+  p.style.background = color; p.style.boxShadow = `0 0 14px ${color}`;
+  p.style.left = (r.left - s.left + r.width / 2) + 'px';
+  p.style.top = (r.top - s.top + r.height / 2) + 'px';
+  fx.appendChild(p);
+  setTimeout(() => p.remove(), 460);
 }
 function spawnBurst(el, element, count) {
   const stage = $('#stage'), fx = $('#fxLayer');
@@ -851,7 +1068,9 @@ function renderSolo() {
       ${profile.soloCompanion ? COMPANIONS.map(c => `<button class="pick ${profile.soloCompanionId === c.id ? 'selected' : ''}" data-solo-comp="${c.id}">${ELEMENTS[c.element].icon} ${fName(c)}</button>`).join('') : ''}
     </div>
     <button class="big primary solo-start" id="startSoloBtn" ${progressionUnlocked() ? '' : 'disabled'}>⚔️ ${ar ? 'ابدأ' : 'Start'}: ${ar ? mission.name : mission.nameEn} • ${profile.soloPet ? (ar ? 'أنت + لوما ضد عدو واحد' : 'you + Luma vs one enemy') : profile.soloCompanion ? (ar ? 'مع رفيق ضد عدو واحد' : 'with companion vs one enemy') : '1v1'}</button>
-    <p class="sub">${ar ? 'كل المهمات مفتوحة بأي ترتيب. يمكنك الهروب أو العودة للقرية في أي وقت.' : 'Every mission is open in any order. Flee or return to the village anytime.'}</p>`;
+    <p class="sub">${ar ? 'كل المهمات مفتوحة بأي ترتيب. يمكنك الهروب أو العودة للقرية في أي وقت.' : 'Every mission is open in any order. Flee or return to the village anytime.'}</p>
+    <button class="big coop solo-start" id="startNpcTeamBtn" ${progressionUnlocked() ? '' : 'disabled'}>👥 ${ar ? 'العب مع فريق دون أونلاين (رفيقان NPC عشوائيان ضد فريق أعداء NPC)' : 'Play team offline (2 random NPC teammates vs NPC enemy team)'}</button>
+    <p class="sub">${ar ? 'الفريق يختاره النظام عشوائيًا كل مرة، والرفقاء يقاتلون بأنفسهم. مختلف عن الفردي 1 ضد 1 وعن الأونلاين مع صديق.' : 'Teammates are chosen randomly each time and fight on their own. Distinct from solo 1v1 and online with a friend.'}</p>`;
   box.querySelectorAll('[data-mission]').forEach(b => b.onclick = () => { profile.soloMission = b.dataset.mission; saveProfile(); renderSolo(); AudioFX.sfx('tap'); });
   box.querySelectorAll('[data-diff]').forEach(b => b.onclick = () => { profile.soloDifficulty = b.dataset.diff; saveProfile(); renderSolo(); AudioFX.sfx('tap'); });
   box.querySelectorAll('[data-solo-el]').forEach(b => b.onclick = () => { profile.element = b.dataset.soloEl; profile.loadout = profile.loadout.filter(id => LOADOUT_SKILLS[profile.element].some(x => x[0] === id)); buildPickers(); renderPreview(); saveProfile(); renderSolo(); AudioFX.sfx('tap'); });
@@ -860,6 +1079,7 @@ function renderSolo() {
   box.querySelectorAll('[data-pet-toggle]').forEach(b => b.onclick = () => { profile.soloPet = !profile.soloPet; if (profile.soloPet) profile.soloCompanion = false; saveProfile(); renderSolo(); AudioFX.sfx('tap'); });
   box.querySelectorAll('[data-solo-comp]').forEach(b => b.onclick = () => { profile.soloCompanionId = b.dataset.soloComp; saveProfile(); renderSolo(); AudioFX.sfx('tap'); });
   const startBtn = $('#startSoloBtn'); if (startBtn) startBtn.onclick = () => createRoom('solo', mission.stage);
+  const teamBtn = $('#startNpcTeamBtn'); if (teamBtn) teamBtn.onclick = () => createRoom('team', mission.stage);
 }
 async function createRoom(mode, stage, options = {}) {
   AudioFX.ensure(); AudioFX.sfx('tap');
@@ -975,18 +1195,32 @@ const TUTORIAL_STEPS = [
  ['charge','💙 الخطوة 2: اضغط «شحن» لرفع الشاكرا مع الهالة.','💙 Step 2: Tap Charge to raise chakra with an aura.'],
  ['ninjutsu','🤟 الخطوة 3: افتح النينجتسو واختر مهارة؛ شاهد أختام اليد قبل الضربة.','🤟 Step 3: Open Ninjutsu and pick a skill; watch the hand seals.'],
  ['defend','🛡️ الخطوة 4: اضغط «دفاع» لتقليل الضرر.','🛡️ Step 4: Tap Defend to reduce damage.'],
- ['flee','🏃 الخطوة 5: اضغط «هروب» للعودة الآمنة إلى القرية وإنهاء التدريب.','🏃 Step 5: Tap Run to return safely to the village and finish training.'],
+ ['flee','🏃 الخطوة 5: اضغط «هروب» للعودة الآمنة إلى القرية، ثم واجه المعلم رينجي في المرحلة الثانية.','🏃 Step 5: Tap Run to return safely, then face Teacher Renji in stage two.'],
 ];
 function renderTraining() {
   const box = $('#trainingBody'); if (!box) return;
   const ar = lang === 'ar';
-  box.innerHTML = `<div class="actions">
-    <button class="big primary" id="startTrainingBtn">🎯 ${profile.tutorialDone ? (ar ? 'إعادة التدريب' : 'Replay training') : (ar ? 'ابدأ تدريب المبتدئين' : 'Start beginner training')}</button>
+  const stage = profile.tutorialDone ? 2 : (profile.trainingStage || 0);
+  const stageLabel = stage === 0
+    ? (ar ? '🎯 المرحلة 1: ضد دمية تدريب ثابتة لا ترد الضربات' : '🎯 Stage 1: vs a static training dummy that never strikes back')
+    : stage === 1
+      ? (ar ? '🏫 المرحلة 2: ضد المعلم رينجي — يقاتلك بلطف ويشجعك ويعالجك إن ضعفت' : '🏫 Stage 2: vs Teacher Renji — he fights gently, encourages and heals you if weak')
+      : (ar ? '✅ أكملت مرحلتي التدريب: الدمية الثابتة ثم المعلم' : '✅ Both training stages complete: dummy, then teacher');
+  box.innerHTML = `<p class="sub"><strong>${stageLabel}</strong></p><div class="actions">
+    <button class="big primary" id="startTrainingBtn">${stage === 0 ? '🎯 ' + (ar ? 'ابدأ ضد الدمية الثابتة' : 'Start vs static dummy') : stage === 1 ? '🏫 ' + (ar ? 'واجه المعلم رينجي' : 'Face Teacher Renji') : '🎯 ' + (ar ? 'إعادة التدريب من الدمية' : 'Replay training from the dummy')}</button>
+    ${stage === 1 ? `<button class="big ghost" id="replayDummyBtn">🎯 ${ar ? 'إعادة الدمية أولًا' : 'Replay dummy first'}</button>` : ''}
     <button class="big ghost" id="skipTrainingBtn">${ar ? 'تخطي التدريب' : 'Skip tutorial'}</button>
     <button class="big coop" id="academySkillsBtn">🌳 ${ar ? 'شجرة المهارات' : 'Skill tree'}</button>
-  </div><p class="sub">${profile.tutorialDone ? '✅ ' + (ar ? 'أكملت التدريب. يمكنك إعادته في أي وقت لمكافأة دمية التدريب.' : 'Training complete. Replay anytime for dummy rewards.') : (ar ? 'مكافأة التدريب: ⭐30 خبرة و🪙40 ذهب عند هزيمة الدمية، أو تعلّم الهروب بأمان.' : 'Training reward: ⭐30 XP and 🪙40 gold for beating the dummy, or learn to flee safely.')}</p>`;
-  $('#startTrainingBtn').onclick = () => { profile.tutorialDone = false; profile.tutorialStep = 0; profile.soloMission = 'training'; saveProfile(); createRoom('solo', 0, { missionId: 'training' }); };
-  $('#skipTrainingBtn').onclick = () => { profile.tutorialDone = true; profile.tutorialStep = TUTORIAL_STEPS.length; saveProfile(); renderTraining(); renderStory(); renderMissionRoom(); renderSolo(); applyProgressionLocks(); toast(ar ? 'تم تخطي التدريب. يمكنك إعادته من الأكاديمية.' : 'Tutorial skipped. Replay it from the academy anytime.'); };
+  </div><p class="sub">${ar ? 'التسلسل: دمية ثابتة تتعلم عليها الهجوم والشحن والأختام والدفاع والهرب، ثم معلم يرد عليك بلطف. بعدهما تُفتح القصة والمهام والأونلاين.' : 'Sequence: a static dummy to learn attack, charge, seals, defend and flee, then a teacher who fights back gently. Then story, missions and online unlock.'}</p>`;
+  $('#startTrainingBtn').onclick = () => {
+    if (stage === 2) { profile.tutorialDone = false; profile.trainingStage = 0; }
+    profile.tutorialStep = 0;
+    const missionId = (profile.trainingStage || 0) >= 1 ? 'teacher' : 'training';
+    profile.soloMission = missionId; saveProfile(); createRoom('solo', 0, { missionId });
+  };
+  const replay = $('#replayDummyBtn');
+  if (replay) replay.onclick = () => { profile.trainingStage = 0; profile.tutorialStep = 0; profile.soloMission = 'training'; saveProfile(); createRoom('solo', 0, { missionId: 'training' }); };
+  $('#skipTrainingBtn').onclick = () => { profile.tutorialDone = true; profile.trainingStage = 2; profile.tutorialStep = TUTORIAL_STEPS.length; saveProfile(); renderTraining(); renderStory(); renderMissionRoom(); renderSolo(); applyProgressionLocks(); toast(ar ? 'تم تخطي التدريب. يمكنك إعادته من الأكاديمية.' : 'Tutorial skipped. Replay it from the academy anytime.'); };
   $('#academySkillsBtn').onclick = () => { renderSkillTree(); show('skills'); };
 }
 function renderTutorialBanner() {
@@ -996,7 +1230,7 @@ function renderTutorialBanner() {
   if (active) {
     const step = TUTORIAL_STEPS[Math.min(profile.tutorialStep || 0, TUTORIAL_STEPS.length - 1)];
     banner.innerHTML = `${lang === 'ar' ? step[1] : step[2]} <button id="tutorialSkipBattle" class="chip btn">${lang === 'ar' ? 'تخطي' : 'Skip'}</button>`;
-    const skip = $('#tutorialSkipBattle'); if (skip) skip.onclick = () => { profile.tutorialDone = true; saveProfile(); renderTutorialBanner(); };
+    const skip = $('#tutorialSkipBattle'); if (skip) skip.onclick = () => { profile.trainingStage = Math.max(profile.trainingStage || 0, 1); profile.tutorialStep = TUTORIAL_STEPS.length; saveProfile(); renderTutorialBanner(); };
   }
 }
 function advanceTutorial(actionType) {
@@ -1004,7 +1238,7 @@ function advanceTutorial(actionType) {
   const step = TUTORIAL_STEPS[profile.tutorialStep || 0];
   if (!step || step[0] !== actionType) return;
   profile.tutorialStep = (profile.tutorialStep || 0) + 1;
-  if (profile.tutorialStep >= TUTORIAL_STEPS.length) profile.tutorialDone = true;
+  if (profile.tutorialStep >= TUTORIAL_STEPS.length) profile.trainingStage = Math.max(profile.trainingStage || 0, 1);
   saveProfile(); renderTutorialBanner();
 }
 
@@ -1035,7 +1269,7 @@ function renderProfile() {
         <label>XP ${profile.xp}/${xpNext}<span class="bar xp"><i style="width:${Math.min(100, Math.round(profile.xp / xpNext * 100))}%"></i></span></label>
       </div>
       <p>⚔️ ${ar ? 'هجوم' : 'ATK'} ${atk} • 🛡️ ${ar ? 'دفاع' : 'DEF'} ${def} • 🏃 ${ar ? 'رشاقة' : 'Agility'} ${agility} • 💥 ${ar ? 'نقدي' : 'Crit'} ${crit}% • 💨 ${ar ? 'تفادٍ' : 'Dodge'} ${dodge}%</p>
-      <p>🦊 ${ar ? 'لوما' : 'Luma'}: ${profile.level >= 5 ? (ar ? 'مستوى' : 'Lv') + ' ' + petLevel : '🔒 Lv5'} • 📖 ${ar ? 'القصة' : 'Story'} ${profile.storyCompleted.length}/6</p></div>
+      <p>🦊 ${ar ? 'لوما' : 'Luma'}: ${profile.level >= 5 ? (ar ? 'مستوى' : 'Lv') + ' ' + petLevel : '🔒 Lv5'} • 📖 ${ar ? 'القصة' : 'Story'} ${profile.storyCompleted.length}/10</p></div>
     </div>
     <h3>✨ ${ar ? 'نقاط العناصر' : 'Element points'} — ${ar ? 'المتبقي' : 'Left'}: ${left} <small>(${ar ? 'تكسب 3 نقاط كل مستوى' : 'earn 3 points per level'})</small></h3>
     <div class="element-points">${Object.entries(ELEMENTS).map(([id, e]) => `<div class="element-point">
@@ -1077,8 +1311,11 @@ function renderMissionRoom() {
   let missions = [];
   if (missionRoomTab === 'story') missions = STORY_CHAPTERS.map(ch => { const m = SOLO_MISSIONS.find(x => x.id === ch.mission); return { ...m, title: ar ? ch.title : ch.titleEn, locked: ch.n > (profile.storyChapter || 1), lockText: ar ? 'أكمل الفصل السابق' : 'Finish previous chapter', chapter: ch.n }; });
   else if (missionRoomTab === 'daily') missions = [{ ...dailyMission, title: (ar ? 'المهمة اليومية: ' : 'Daily: ') + (ar ? dailyMission.name : dailyMission.nameEn) }];
-  else if (missionRoomTab === 'training') missions = [{ stage: 0, id: 'training', name: 'دمية التدريب', nameEn: 'Training Dummy', icon: '🎯', art: 'scout', level: 1, xp: 30, gold: 40, title: ar ? 'تدريب الأكاديمية TP' : 'Academy TP Training' }];
-  else if (missionRoomTab === 'special') missions = [{ ...SOLO_MISSIONS[5], title: ar ? 'حدث خاص: ملك الظلال' : 'Special Event: Shadow King' }, { ...dailyMission, title: ar ? 'حدث ضوء القمر اليومي' : 'Moonlight Daily Event' }];
+  else if (missionRoomTab === 'training') missions = [
+    { stage: 0, id: 'training', name: 'دمية التدريب الثابتة', nameEn: 'Static Training Dummy', icon: '🎯', art: 'dummy', level: 1, xp: 30, gold: 40, title: ar ? 'تدريب 1: دمية ثابتة لا ترد' : 'Training 1: static dummy' },
+    { stage: 0, id: 'teacher', name: 'المعلم رينجي', nameEn: 'Teacher Renji', icon: '🏫', art: 'teacher', level: 1, xp: 45, gold: 55, title: ar ? 'تدريب 2: ضد المعلم (يقاتل بلطف)' : 'Training 2: vs teacher (gentle)' },
+  ];
+  else if (missionRoomTab === 'special') missions = [{ ...SOLO_MISSIONS.find(m => m.id === 'dragon'), title: ar ? 'حدث خاص: تنين القمر الأسطوري' : 'Special Event: Legendary Moon Dragon' }, { ...dailyMission, title: ar ? 'حدث ضوء القمر اليومي' : 'Moonlight Daily Event' }];
   else missions = SOLO_MISSIONS.filter(m => gradeOf(m) === missionRoomTab).map(m => ({ ...m, title: (ar ? 'درجة ' : 'Grade ') + missionRoomTab + ': ' + (ar ? m.name : m.nameEn), locked: profile.level < gradeLevel[missionRoomTab], lockText: (ar ? 'يفتح مستوى ' : 'Unlocks Lv') + gradeLevel[missionRoomTab] }));
   const pageSize = 4;
   const pages = Math.max(1, Math.ceil(missions.length / pageSize));
@@ -1096,7 +1333,7 @@ function renderMissionRoom() {
     <div class="mission-scroll-list">${pageMissions.map(m => `<div class="mission-scroll ${m.locked ? 'locked' : ''}">
       <img src="${CUT[m.art]}" alt=""><div><strong>${m.icon} ${m.title}</strong>
       <p>${ar ? 'مستوى مقترح' : 'Suggested Lv'} ${m.level} • ⭐ ${m.xp} XP • 🪙 ${m.gold} ${ar ? 'ذهب' : 'gold'} ${m.locked ? '• 🔒 ' + m.lockText : ''}</p></div>
-      <button class="big ${m.locked ? 'ghost' : 'primary'}" data-room-mission="${m.id}" data-room-chapter="${m.chapter || ''}" ${m.locked || !progressionUnlocked() ? 'disabled' : ''}>${m.locked ? '🔒' : '⚔️ ' + (ar ? 'ابدأ' : 'Start')}</button>
+      <button class="big ${m.locked ? 'ghost' : 'primary'}" data-room-mission="${m.id}" data-room-chapter="${m.chapter || ''}" ${m.locked || (!progressionUnlocked() && !['training','teacher'].includes(m.id)) ? 'disabled' : ''}>${m.locked ? '🔒' : '⚔️ ' + (ar ? 'ابدأ' : 'Start')}</button>
     </div>`).join('')}</div>
     <div class="actions"><button class="big ghost" id="missionPrev" ${missionRoomPage <= 0 ? 'disabled' : ''}>◀ ${ar ? 'السابق' : 'Prev'}</button><span>${missionRoomPage + 1}/${pages}</span><button class="big ghost" id="missionNext" ${missionRoomPage >= pages - 1 ? 'disabled' : ''}>${ar ? 'التالي' : 'Next'} ▶</button>
     <button class="big coop" id="missionWorldBtn">🗺️ ${ar ? 'العالم والمهام اليومية' : 'World & quests'}</button></div>`;
@@ -1106,7 +1343,8 @@ function renderMissionRoom() {
   box.querySelectorAll('[data-room-mission]').forEach(b => b.onclick = () => {
     const id = b.dataset.roomMission;
     if (b.dataset.roomChapter) { openStoryDialogue(Number(b.dataset.roomChapter)); $('#storySection').scrollIntoView({ behavior: 'smooth' }); return; }
-    if (id === 'training') { profile.tutorialDone = false; profile.tutorialStep = 0; }
+    if (id === 'training') { if (profile.tutorialDone) { profile.tutorialDone = false; profile.trainingStage = 0; } profile.tutorialStep = 0; }
+    if (id === 'teacher' && profile.tutorialDone) { profile.tutorialDone = false; profile.trainingStage = 1; }
     profile.soloMission = id; saveProfile();
     const mission = SOLO_MISSIONS.find(m => m.id === id);
     createRoom('solo', mission ? mission.stage : 0, { missionId: id });
@@ -1130,7 +1368,7 @@ function applyProgressionLocks() {
     if (locked && !badge) { badge = document.createElement('span'); badge.className = 'lock-badge'; badge.textContent = '🔒'; el.appendChild(badge); }
     if (!locked && badge) badge.remove();
   });
-  ['createArenaBtn', 'createCoopBtn'].forEach(id => {
+  ['createArenaBtn', 'createCoopBtn', 'createTeamBtn'].forEach(id => {
     const btn = document.getElementById(id);
     if (btn) { btn.disabled = !unlocked; btn.title = unlocked ? '' : (ar ? 'يفتح بعد تدريب الأكاديمية' : 'Unlocks after academy training'); }
   });
@@ -1171,6 +1409,7 @@ function init() {
   $('#nameInput').addEventListener('input', e => { profile.name = e.target.value.trim(); renderPreview(); saveProfile(); });
   $('#createArenaBtn').onclick = () => createRoom('arena');
   $('#createCoopBtn').onclick = () => createRoom('coop');
+  const teamBtn2 = $('#createTeamBtn'); if (teamBtn2) teamBtn2.onclick = () => { if (!progressionUnlocked()) { toast(lang === 'ar' ? '🔒 أكمل تدريب الأكاديمية أولًا' : '🔒 Complete academy training first'); return; } createRoom('team'); };
   $('#joinBtn').onclick = () => joinRoom($('#joinCodeInput').value);
   $('#joinCodeInput').addEventListener('keydown', e => { if (e.key === 'Enter') joinRoom(e.target.value); });
   $('#skillTreeBtn').onclick = () => { renderSkillTree(); show('skills'); };

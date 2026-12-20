@@ -603,3 +603,41 @@ body.in-lobby #topbar .chip{background:rgba(255,248,220,.92);border:2px solid #8
 .hotspot .lock-badge{position:absolute;top:-12px;inset-inline-end:-8px;background:#3b2410;color:#ffd166;border:2px solid #ffd166;border-radius:999px;padding:2px 7px;z-index:3}
 .progression-lock-note{background:#fff3b0;border:3px solid #8a5a2b;border-radius:16px;padding:10px 12px;margin-bottom:12px;color:#3b2410;text-align:center}
 button:disabled{cursor:not-allowed}
+
+/* ===== 2026-12-20 feedback: seals, taijutsu, ninjutsu projectile, skill pictures ===== */
+#sealBig{background:none;filter:drop-shadow(0 0 22px rgba(255,214,10,.85))}
+.seal-svg{width:min(300px,72vw);height:auto;display:block}
+.seal-svg.small{width:44px;height:33px}
+.seal-chip{display:inline-flex;align-items:center;gap:5px;padding:3px 10px 3px 5px}
+.seal-chip .seal-svg.small circle{stroke-width:5}
+.seal-release{font-size:84px;filter:drop-shadow(0 0 26px #ffd60a);animation:sealPop .25s ease-out;display:block}
+.fighter.casting .fighter-img{filter:drop-shadow(0 0 20px #ffd60a) brightness(1.18)}
+.fighter.tai-running .art{animation:taiRun .16s ease-in-out infinite alternate}
+@keyframes taiRun{from{transform:translateY(0) rotate(-2deg)}to{transform:translateY(-9px) rotate(2deg)}}
+.fighter.tai-strike .art{animation:taiStrike .2s ease-out}
+@keyframes taiStrike{0%{transform:translateX(0) rotate(0)}45%{transform:translateX(var(--strike-x,14px)) rotate(4deg) scale(1.06)}100%{transform:translateX(0)}}
+.fighter.knockback{animation:knockback .3s ease-out}
+@keyframes knockback{0%{margin-inline-start:0}40%{margin-inline-start:var(--kb,20px)}100%{margin-inline-start:0}}
+.fighter.dodge-hop .art{animation:dodgeHop .45s ease-out}
+@keyframes dodgeHop{40%{transform:translateY(-34px)}}
+.strike-limb{position:absolute;font-size:52px;z-index:13;pointer-events:none;filter:drop-shadow(0 3px 6px rgba(0,0,0,.6));animation:strikeLimb .36s ease-out forwards}
+@keyframes strikeLimb{0%{transform:translate(-50%,-50%) scale(.5) rotate(0);opacity:0}35%{opacity:1}100%{transform:translate(calc(-50% + var(--sx,40px)),-50%) scale(1.35) rotate(var(--sr,20deg));opacity:0}}
+.impact-lines{position:absolute;width:14px;height:14px;z-index:12;pointer-events:none;transform:translate(-50%,-50%);background:repeating-conic-gradient(from 0deg,rgba(255,233,168,.95) 0 6deg,transparent 6deg 30deg);border-radius:50%;animation:impactLines .32s ease-out forwards}
+@keyframes impactLines{from{width:14px;height:14px;opacity:1}to{width:110px;height:110px;opacity:0}}
+.projectile{position:absolute;width:64px;height:64px;margin:0;z-index:12;pointer-events:none;transition:none;filter:none}
+.projectile.proj-big{width:88px;height:88px}
+.proj-core{position:absolute;inset:6%;border-radius:50%;background:radial-gradient(circle at 38% 34%,#fff 0%,var(--el,#ff6b35) 42%,transparent 74%);box-shadow:0 0 30px var(--el,#ff6b35),0 0 64px var(--el,#ff6b35);animation:projPulse .16s ease-in-out infinite alternate}
+@keyframes projPulse{from{transform:scale(.88)}to{transform:scale(1.12)}}
+.proj-glyph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:40px;filter:drop-shadow(0 2px 5px rgba(0,0,0,.65))}
+.proj-big .proj-glyph{font-size:56px}
+.proj-water .proj-core{border-radius:46% 54% 52% 48%}
+.proj-earth .proj-core{border-radius:38% 44% 40% 46%}
+.proj-trail{position:absolute;width:17px;height:17px;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;z-index:11;animation:trailFade .46s ease-out forwards}
+@keyframes trailFade{to{transform:translate(-50%,-50%) scale(.15);opacity:0}}
+/* small glowing skill-picture icons */
+.act{width:56px;height:56px}
+.act .skill-pic{position:relative;display:block;width:34px;height:34px;margin:4px auto 0;border-radius:11px;overflow:hidden;background:radial-gradient(circle at 36% 30%,#fff8,var(--el) 52%,#101736 105%);border:2px solid rgba(255,255,255,.9);box-shadow:0 0 13px var(--el),inset 0 0 9px rgba(255,255,255,.65)}
+.skill-pic-glyph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:21px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.7))}
+.skill-pic-shine{position:absolute;inset:0;background:linear-gradient(135deg,rgba(255,255,255,.55),transparent 46%)}
+.act .label{font-size:8.5px}
+@media(max-width:760px){.act{width:50px;height:50px}.act .skill-pic{width:30px;height:30px}.skill-pic-glyph{font-size:18px}.seal-svg{width:min(250px,68vw)}}
