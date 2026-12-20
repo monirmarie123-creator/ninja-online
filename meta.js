@@ -458,7 +458,7 @@ function handle(ws, msg, ctx) {
     case 'redeem_code': {
       const r = redeemForAccount(a, msg.code);
       if (!r.ok) return err(r.error);
-      return done({ redeem: { code: r.code, title: r.title, titleEn: r.titleEn } });
+      return done({ redeem: { code: r.code, title: r.title, titleEn: r.titleEn, rewards: r.rewards } });
     }
     case 'buy_item': {
       const item = itemById(msg.itemId);
@@ -859,7 +859,7 @@ function summonAction(room, player, fighter, target, allies, helpers) {
     const res = helpers.dealDamage(room, fighter, target, fighter.attackPower * s.power * lvlMul, { noDodge: true });
     helpers.log(room, `${s.icon} استدعاء! ${s.name} ضرب ${target.name} بقوة ${res.amount}!`,
       `${s.icon} Summon! ${s.nameEn} hit ${target.nameEn || target.name} for ${res.amount}!`);
-    helpers.setEvent(room, { kind: 'summon', actorId: fighter.id, targetId: target.id, amount: res.amount, crit: res.crit, element: s.element, icon: s.icon, skillName: s.name, skillNameEn: s.nameEn });
+    helpers.setEvent(room, { kind: 'summon', actorId: fighter.id, targetId: target.id, amount: res.amount, crit: res.crit, advantage: res.advantage || null, element: s.element, icon: s.icon, skillName: s.name, skillNameEn: s.nameEn });
   } else if (s.kind === 'heal') {
     const hurt = allies.slice().sort((x, y) => x.hp / x.maxHp - y.hp / y.maxHp)[0] || fighter;
     const heal = Math.round(hurt.maxHp * s.power * lvlMul);

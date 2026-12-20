@@ -30,6 +30,14 @@ function rand() { // mulberry32
 const randInt = n => Math.floor(rand() * n);
 
 const ELEMENTS = ['fire', 'water', 'lightning', 'earth', 'wind'];
+// Element advantage cycle: fire>wind>lightning>earth>water>fire (+20% / -20%)
+const ELEMENT_BEATS = { fire: 'wind', wind: 'lightning', lightning: 'earth', earth: 'water', water: 'fire' };
+function elementAdvantage(atkEl, defEl) {
+  if (ELEMENT_BEATS[atkEl] === defEl) return { mul: 1.2, kind: 'super' };
+  if (ELEMENT_BEATS[defEl] === atkEl) return { mul: 0.8, kind: 'resisted' };
+  return { mul: 1, kind: null };
+}
+const ARENA_BY_MISSION = { training:'dojo', teacher:'dojo', bandit:'grass', scout:'grass', thief:'festival', wolf:'grass', guard:'temple', captain:'rocky', pirate:'rocky', assassin:'festival', oni:'rocky', dragon:'festival', zaroth:'temple', 'hunt-wolf':'grass', 'hunt-oni':'rocky', 'hunt-dragon':'festival', 'hunt-duo':'temple' };
 const COLORS = ['#e63946', '#4361ee', '#2a9d8f', '#7209b7', '#f77f00', '#22223b', '#ef476f', '#06d6a0'];
 const SEALS = ['tiger', 'dragon', 'snake', 'bird', 'ram', 'horse', 'monkey', 'rat', 'ox', 'boar'];
 
@@ -128,6 +136,11 @@ const SOLO_MISSIONS = [
   { stage: 4, id: 'captain', key: 'elite', name: 'قائد الظلال', nameEn: 'Shadow Captain', icon: '🗡️', role: 'defender', gender: 'female', color: '#6a040f', hp: 265, attack: 16, defense: 7, speed: 11, element: 'fire', reward: { xp: 105, gold: 140 } },
   { stage: 5, id: 'oni', key: 'oni', name: 'أوني الظلال', nameEn: 'Shadow Oni', icon: '👹', role: 'attacker', gender: 'male', color: '#9d0208', hp: 345, attack: 19, defense: 6, speed: 9, element: 'earth', reward: { xp: 135, gold: 180 } },
   { stage: 6, id: 'zaroth', key: 'boss', name: 'ملك الظلال زاروث', nameEn: 'Zaroth, Shadow King', icon: '👑', role: 'attacker', gender: 'female', color: '#3a0ca3', hp: 465, attack: 22, defense: 8, speed: 12, element: 'fire', reward: { xp: 180, gold: 250 } },
+  // Hunting House boss ladder (graded, huge monsters, double-boss finale)
+  { stage: 3, id: 'hunt-wolf', key: 'minion', kind: 'legendary', hunt: 1, name: 'ذئب الصيد العملاق', nameEn: 'Giant Hunt Wolf', icon: '🐺', role: 'attacker', gender: 'male', color: '#343a40', hp: 340, attack: 15, defense: 5, speed: 13, element: 'wind', reward: { xp: 150, gold: 220 } },
+  { stage: 5, id: 'hunt-oni', key: 'oni', kind: 'legendary', hunt: 2, name: 'أوني بيت الصيد', nameEn: 'Hunting House Oni', icon: '👹', role: 'attacker', gender: 'male', color: '#9d0208', hp: 520, attack: 20, defense: 8, speed: 9, element: 'earth', reward: { xp: 230, gold: 340 } },
+  { stage: 6, id: 'hunt-dragon', key: 'dragon', kind: 'legendary', hunt: 3, name: 'تنين بيت الصيد الأسطوري', nameEn: 'Legendary Hunting Dragon', icon: '🐉', role: 'attacker', gender: 'male', color: '#9d0208', hp: 720, attack: 24, defense: 9, speed: 10, element: 'fire', reward: { xp: 340, gold: 520 } },
+  { stage: 6, id: 'hunt-duo', key: 'boss', kind: 'legendary', hunt: 4, duo: 'oni', name: 'زاروث والأوني معًا', nameEn: 'Zaroth & the Oni (Double Boss)', icon: '👑', role: 'attacker', gender: 'female', color: '#3a0ca3', hp: 560, attack: 22, defense: 8, speed: 12, element: 'fire', reward: { xp: 460, gold: 700 } },
 ];
 const NPC_TEAM_ENEMIES = [
   { key: 'bandit', name: 'قاطع طريق', nameEn: 'Road Bandit', icon: '🪓', role: 'attacker', gender: 'male', color: '#7f4f24', element: 'earth' },
@@ -258,6 +271,14 @@ function buildTeams(room) {
     f.defense = mission.defense; f.speed = mission.speed; f.hp = f.maxHp;
     f.ownerId = null; f.isEnemy = true;
     room.fighters.push(f);
+    if (mission.duo) { // double-boss fight: second huge boss joins
+      const d = makeFighter({ id: 'enemies', level: playerLevel, side: 'enemies' },
+        { id: 'enemy-duo-' + mission.duo, name: 'أوني الظلال', nameEn: 'Shadow Oni', icon: '👹', gender: 'male', element: 'earth', color: '#9d0208', role: 'attacker', artKey: mission.duo, kind: 'legendary' });
+      d.maxHp = Math.round((380 + playerLevel * 9) * diff.hp); d.hp = d.maxHp;
+      d.attackPower = Math.max(5, Math.round((18 + Math.floor(playerLevel / 2)) * diff.attack));
+      d.defense = 7; d.speed = 9; d.ownerId = null; d.isEnemy = true;
+      room.fighters.push(d);
+    }
   } else if (room.mode === 'coop') {
     const lvlBonus = room.players.reduce((sum, p) => sum + p.level, 0);
     for (const e of COOP_ENEMIES) {
@@ -306,7 +327,7 @@ function publicPlayer(p) {
 }
 function publicState(room) {
   return {
-    code: room.code, mode: room.mode, npcTeam: room.npcTeam || null, npcEnemies: room.npcEnemies || null, stage: room.stage || 1, missionId: room.missionId || null, difficulty: room.difficulty || 'normal', soloMissions: SOLO_MISSIONS, phase: room.phase, battleId: room.battleId,
+    code: room.code, mode: room.mode, arena: room.arena || 'dojo', elementBeats: ELEMENT_BEATS, npcTeam: room.npcTeam || null, npcEnemies: room.npcEnemies || null, stage: room.stage || 1, missionId: room.missionId || null, difficulty: room.difficulty || 'normal', soloMissions: SOLO_MISSIONS, phase: room.phase, battleId: room.battleId,
     players: room.players.map(publicPlayer),
     fighters: (room.fighters || []).map(publicFighter),
     enemies: (room.fighters || []).filter(f => f.isEnemy).map(publicFighter),
@@ -429,10 +450,11 @@ function applyStatus(room, target, key) {
 function dealDamage(room, attacker, target, base, opts = {}) {
   if (!opts.noDodge && rand() < target.dodge) {
     log(room, `💨 ${target.name} تفادى هجوم ${attacker.name}!`, `💨 ${target.nameEn || target.name} dodged ${attacker.nameEn || attacker.name}'s attack!`);
-    return { amount: 0, dodged: true, crit: false };
+    return { amount: 0, dodged: true, crit: false, advantage: null };
   }
   const crit = rand() < attacker.crit;
-  let amount = base * atkMul(attacker) * (0.85 + rand() * 0.3);
+  const adv = opts.noElement ? { mul: 1, kind: null } : elementAdvantage(attacker.element, target.element);
+  let amount = base * atkMul(attacker) * adv.mul * (0.85 + rand() * 0.3);
   amount = Math.max(1, Math.round(amount - defVal(target)));
   if (crit) amount = Math.round(amount * 1.6);
   if (target.defending) amount = Math.max(1, Math.round(amount / 2));
@@ -445,7 +467,8 @@ function dealDamage(room, attacker, target, base, opts = {}) {
   }
   target.hp = Math.max(0, target.hp - amount);
   if (target.hp <= 0) { target.alive = false; target.statuses = {}; log(room, `💀 سقط ${target.name}!`, `💀 ${target.nameEn || target.name} fell!`); }
-  return { amount, dodged: false, crit };
+  if (adv.kind) log(room, adv.kind === 'super' ? '🔥 ضربة فعّالة جدًا! تفوق عنصري +20٪' : '🧊 الضربة مقاوَمة... عنصر الهدف أقوى -20٪', adv.kind === 'super' ? '🔥 SUPER EFFECTIVE! Element advantage +20%' : '🧊 RESISTED... target element wins -20%');
+  return { amount, dodged: false, crit, advantage: adv.kind };
 }
 
 function startFighterTurn(room, f) {
@@ -516,7 +539,7 @@ function petAct(room, pet) {
     const target = foes[0];
     const res = dealDamage(room, pet, target, pet.attackPower);
     log(room, `🦊 ${pet.name} هاجم ${target.name} بقوة ${res.amount}${res.crit ? ' (نقدي!)' : ''}${res.dodged ? ' (تفادى)' : ''}!`, `🦊 ${pet.nameEn} attacked ${target.nameEn || target.name} for ${res.amount}${res.crit ? ' (CRIT!)' : ''}${res.dodged ? ' (dodged)' : ''}!`);
-    setEvent(room, { kind: 'pet-attack', actorId: pet.id, targetId: target.id, amount: res.amount, crit: res.crit, dodged: res.dodged, icon: '🦊', skillName: 'مخالب القمر', skillNameEn: 'Moon Claws', element: 'wind' });
+    setEvent(room, { kind: 'pet-attack', actorId: pet.id, targetId: target.id, amount: res.amount, crit: res.crit, dodged: res.dodged, advantage: res.advantage || null, icon: '🦊', skillName: 'مخالب القمر', skillNameEn: 'Moon Claws', element: 'wind' });
   }
 }
 function npcAct(room, npc) {
@@ -541,18 +564,18 @@ function npcAct(room, npc) {
     npc.chakra -= skill.cost; npc.cooldowns[skill.id] = skill.cooldown + 1;
     const res = dealDamage(room, npc, target, npc.attackPower * skill.power);
     log(room, `${skill.icon} ${npc.name} (NPC) استخدم «${skill.name}» على ${target.name} بقوة ${res.amount}${res.crit ? ' (نقدي!)' : ''}${res.dodged ? ' (تفادى)' : ''}.`, `${skill.icon} ${npc.nameEn} (NPC) used ${skill.nameEn} on ${target.nameEn || target.name} for ${res.amount}.`);
-    setEvent(room, { kind: 'skill', category: 'ninjutsu', actorId: npc.id, targetId: target.id, amount: res.amount, crit: res.crit, dodged: res.dodged, element: npc.element, skillId: skill.id, skillName: skill.name, skillNameEn: skill.nameEn, icon: skill.icon, seals: skill.seals });
+    setEvent(room, { kind: 'skill', category: 'ninjutsu', actorId: npc.id, targetId: target.id, amount: res.amount, crit: res.crit, dodged: res.dodged, advantage: res.advantage || null, element: npc.element, skillId: skill.id, skillName: skill.name, skillNameEn: skill.nameEn, icon: skill.icon, seals: skill.seals });
     if (!res.dodged && target.alive && skill.status && rand() < (skill.statusChance || 1)) applyStatus(room, target, skill.status);
   } else if (roll < 0.75 && npc.chakra >= cat.taijutsu.cost && !(npc.cooldowns[cat.taijutsu.id] > 0)) {
     const skill = cat.taijutsu;
     npc.chakra -= skill.cost; npc.cooldowns[skill.id] = skill.cooldown + 1;
     const res = dealDamage(room, npc, target, npc.attackPower * skill.power);
     log(room, `👊 ${npc.name} (NPC) ضرب ${target.name} بـ«${skill.name}» بقوة ${res.amount}${res.crit ? ' (نقدي!)' : ''}${res.dodged ? ' (تفادى)' : ''}.`, `👊 ${npc.nameEn} (NPC) struck ${target.nameEn || target.name} with ${skill.nameEn} for ${res.amount}.`);
-    setEvent(room, { kind: 'skill', category: 'taijutsu', actorId: npc.id, targetId: target.id, amount: res.amount, crit: res.crit, dodged: res.dodged, element: npc.element, skillId: skill.id, skillName: skill.name, skillNameEn: skill.nameEn, icon: skill.icon });
+    setEvent(room, { kind: 'skill', category: 'taijutsu', actorId: npc.id, targetId: target.id, amount: res.amount, crit: res.crit, dodged: res.dodged, advantage: res.advantage || null, element: npc.element, skillId: skill.id, skillName: skill.name, skillNameEn: skill.nameEn, icon: skill.icon });
   } else {
     const res = dealDamage(room, npc, target, npc.attackPower);
     log(room, `🗡️ ${npc.name} (NPC) هاجم ${target.name} بقوة ${res.amount}${res.crit ? ' (نقدي!)' : ''}${res.dodged ? ' (تفادى)' : ''}.`, `🗡️ ${npc.nameEn} (NPC) attacked ${target.nameEn || target.name} for ${res.amount}.`);
-    setEvent(room, { kind: 'attack', category: 'taijutsu', actorId: npc.id, targetId: target.id, amount: res.amount, crit: res.crit, dodged: res.dodged, element: npc.element });
+    setEvent(room, { kind: 'attack', category: 'taijutsu', actorId: npc.id, targetId: target.id, amount: res.amount, crit: res.crit, dodged: res.dodged, advantage: res.advantage || null, element: npc.element });
   }
 }
 function enemyAct(room, enemy) {
@@ -590,19 +613,19 @@ function enemyAct(room, enemy) {
     enemy.chakra -= tai.cost; enemy.cooldowns[tai.id] = tai.cooldown + 1;
     const res = dealDamage(room, enemy, target, enemy.attackPower * tai.power);
     log(room, `👊 ${enemy.name} ضرب ${target.name} بـ«${tai.name}» بقوة ${res.amount}${res.crit ? ' (نقدي!)' : ''}${res.dodged ? ' (تفادى)' : ''}.`, `👊 ${enemy.nameEn || enemy.name} struck ${target.nameEn || target.name} with ${tai.nameEn} for ${res.amount}.`);
-    setEvent(room, { kind: 'skill', category: 'taijutsu', actorId: enemy.id, targetId: target.id, amount: res.amount, crit: res.crit, dodged: res.dodged, element: enemy.element, skillId: tai.id, skillName: tai.name, skillNameEn: tai.nameEn, icon: tai.icon });
+    setEvent(room, { kind: 'skill', category: 'taijutsu', actorId: enemy.id, targetId: target.id, amount: res.amount, crit: res.crit, dodged: res.dodged, advantage: res.advantage || null, element: enemy.element, skillId: tai.id, skillName: tai.name, skillNameEn: tai.nameEn, icon: tai.icon });
   } else if (skills.length && rand() < 0.55) {
     const skill = skills[skills.length - 1];
     enemy.chakra -= skill.cost;
     enemy.cooldowns[skill.id] = skill.cooldown + 1;
     const res = dealDamage(room, enemy, target, enemy.attackPower * skill.power);
     log(room, `${skill.icon} ${enemy.name} استخدم «${skill.name}» على ${target.name} بقوة ${res.amount}${res.crit ? ' (نقدي!)' : ''}${res.dodged ? ' (تفادى)' : ''}.`, `${skill.icon} ${enemy.nameEn || enemy.name} used ${skill.nameEn} on ${target.nameEn || target.name} for ${res.amount}${res.crit ? ' (CRIT!)' : ''}${res.dodged ? ' (dodged)' : ''}.`);
-    setEvent(room, { kind: 'skill', category: 'ninjutsu', actorId: enemy.id, targetId: target.id, amount: res.amount, crit: res.crit, dodged: res.dodged, element: enemy.element, skillId: skill.id, skillName: skill.name, skillNameEn: skill.nameEn, icon: skill.icon, seals: skill.seals });
+    setEvent(room, { kind: 'skill', category: 'ninjutsu', actorId: enemy.id, targetId: target.id, amount: res.amount, crit: res.crit, dodged: res.dodged, advantage: res.advantage || null, element: enemy.element, skillId: skill.id, skillName: skill.name, skillNameEn: skill.nameEn, icon: skill.icon, seals: skill.seals });
     if (!res.dodged && target.alive && skill.status && rand() < (skill.statusChance || 1)) applyStatus(room, target, skill.status);
   } else {
     const res = dealDamage(room, enemy, target, enemy.attackPower);
     log(room, `${enemy.icon || '🗡️'} ${enemy.name} ضرب ${target.name} بقوة ${res.amount}${res.crit ? ' (نقدي!)' : ''}${res.dodged ? ' (تفادى)' : ''}.`, `${enemy.icon || '🗡️'} ${enemy.nameEn || enemy.name} hit ${target.nameEn || target.name} for ${res.amount}${res.crit ? ' (CRIT!)' : ''}${res.dodged ? ' (dodged)' : ''}.`);
-    setEvent(room, { kind: 'attack', category: 'taijutsu', actorId: enemy.id, targetId: target.id, amount: res.amount, crit: res.crit, dodged: res.dodged, element: enemy.element });
+    setEvent(room, { kind: 'attack', category: 'taijutsu', actorId: enemy.id, targetId: target.id, amount: res.amount, crit: res.crit, dodged: res.dodged, advantage: res.advantage || null, element: enemy.element });
   }
 }
 
@@ -635,7 +658,7 @@ function applyAction(room, player, action, forced) {
     if (!target) return 'لا يوجد هدف.';
     const res = dealDamage(room, fighter, target, fighter.attackPower);
     log(room, `🗡️ ${fighter.name} هاجم ${target.name} بقوة ${res.amount}${res.crit ? ' (نقدي!)' : ''}${res.dodged ? ' (تفادى)' : ''}.`, `🗡️ ${fighter.nameEn || fighter.name} attacked ${target.nameEn || target.name} for ${res.amount}${res.crit ? ' (CRIT!)' : ''}${res.dodged ? ' (dodged)' : ''}.`);
-    setEvent(room, { kind: 'attack', category: 'taijutsu', actorId: fighter.id, targetId: target.id, amount: res.amount, crit: res.crit, dodged: res.dodged, element: fighter.element });
+    setEvent(room, { kind: 'attack', category: 'taijutsu', actorId: fighter.id, targetId: target.id, amount: res.amount, crit: res.crit, dodged: res.dodged, advantage: res.advantage || null, element: fighter.element });
   } else if (['ninjutsu', 'taijutsu', 'genjutsu', 'ultimate'].includes(type)) {
     const skill = skillFor(fighter, action);
     if (!skill) return 'مهارة غير معروفة.';
@@ -649,7 +672,7 @@ function applyAction(room, player, action, forced) {
     if (fighter.chargeBonus && type !== 'taijutsu') { base *= 1.35; fighter.chargeBonus = false; }
     const res = dealDamage(room, fighter, target, base);
     log(room, `${skill.icon} ${fighter.name} استخدم «${skill.name}» على ${target.name} بقوة ${res.amount}${res.crit ? ' (نقدي!)' : ''}${res.dodged ? ' (تفادى)' : ''}!`, `${skill.icon} ${fighter.nameEn || fighter.name} used ${skill.nameEn} on ${target.nameEn || target.name} for ${res.amount}${res.crit ? ' (CRIT!)' : ''}${res.dodged ? ' (dodged)' : ''}.`);
-    setEvent(room, { kind: type === 'ultimate' ? 'ultimate' : 'skill', actorId: fighter.id, targetId: target.id, amount: res.amount, crit: res.crit, dodged: res.dodged, element: fighter.element, skillId: skill.id, skillName: skill.name, skillNameEn: skill.nameEn, icon: skill.icon, seals: skill.seals || null, category: type });
+    setEvent(room, { kind: type === 'ultimate' ? 'ultimate' : 'skill', actorId: fighter.id, targetId: target.id, amount: res.amount, crit: res.crit, dodged: res.dodged, advantage: res.advantage || null, element: fighter.element, skillId: skill.id, skillName: skill.name, skillNameEn: skill.nameEn, icon: skill.icon, seals: skill.seals || null, category: type });
     if (!res.dodged && target.alive) {
       if (skill.status && rand() < (skill.statusChance || 1)) applyStatus(room, target, skill.status);
       if (skill.stunChance && rand() < skill.stunChance) applyStatus(room, target, 'stun');
@@ -666,7 +689,7 @@ function applyAction(room, player, action, forced) {
     const teamAtk = room.fighters.filter(f => f.ownerId === player.id && f.alive).reduce((s, f) => s + f.attackPower, 0);
     const res = dealDamage(room, fighter, target, teamAtk * 1.5, { noDodge: true });
     log(room, `🌟 هجوم مشترك! فريق ${player.name} ضرب ${target.name} بقوة ${res.amount}${res.crit ? ' (نقدي!)' : ''}!`, `🌟 Combined attack! Team ${player.name} hit ${target.nameEn || target.name} for ${res.amount}${res.crit ? ' (CRIT!)' : ''}!`);
-    setEvent(room, { kind: 'combined', actorId: fighter.id, targetId: target.id, amount: res.amount, crit: res.crit, element: fighter.element, skillName: 'الهجوم المشترك', skillNameEn: 'Combined Attack', icon: '🌟', teamIds: room.fighters.filter(f => f.ownerId === player.id && f.alive).map(f => f.id) });
+    setEvent(room, { kind: 'combined', actorId: fighter.id, targetId: target.id, amount: res.amount, crit: res.crit, advantage: res.advantage || null, element: fighter.element, skillName: 'الهجوم المشترك', skillNameEn: 'Combined Attack', icon: '🌟', teamIds: room.fighters.filter(f => f.ownerId === player.id && f.alive).map(f => f.id) });
     applyStatus(room, target, 'defDown');
   } else if (type === 'support') {
     if (fighter.role !== 'support') return 'مهارة الدعم للرفيق الداعم فقط.';
@@ -724,7 +747,7 @@ function applyAction(room, player, action, forced) {
 
 function createRoom(mode, player, stage, options = {}) {
   const room = {
-    code: randCode(), mode: ['coop','solo','team'].includes(mode) ? mode : 'arena', stage: Math.min(6, Math.max(1, stage|0 || 1)), missionId: SOLO_MISSIONS.some(m => m.id === options.missionId) ? options.missionId : null, difficulty: DIFFICULTIES[options.difficulty] ? options.difficulty : 'normal', phase: 'lobby',
+    code: randCode(), mode: ['coop','solo','team'].includes(mode) ? mode : 'arena', stage: Math.min(6, Math.max(1, stage|0 || 1)), missionId: SOLO_MISSIONS.some(m => m.id === options.missionId) ? options.missionId : null, arena: ARENA_BY_MISSION[options.missionId] || (mode === 'coop' ? 'temple' : mode === 'team' ? 'grass' : 'dojo'), difficulty: DIFFICULTIES[options.difficulty] ? options.difficulty : 'normal', phase: 'lobby',
     players: [player], fighters: [], turnFighterId: null, turnOwnerId: null,
     turnOrder: [], turnPtr: 0, round: 1, turnTimer: null, turnDeadline: null,
     winner: null, rewards: null, battleId: null, log: [], logEn: [], ranked: false, rewardApplied: false, lastEvent: null,
@@ -882,4 +905,4 @@ if (require.main === module) {
     server.listen(PORT, () => console.log(`🥷 SHINOBI LEGENDS listening on http://localhost:${PORT} (storage: ${mode})`));
   });
 }
-module.exports = { server, rooms, SKILLS, COMPANIONS, SOLO_MISSIONS, DIFFICULTIES, NPC_TEAM_ENEMIES };
+module.exports = { server, rooms, SKILLS, COMPANIONS, SOLO_MISSIONS, DIFFICULTIES, NPC_TEAM_ENEMIES, ELEMENT_BEATS, elementAdvantage, ARENA_BY_MISSION };

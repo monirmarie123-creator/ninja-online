@@ -180,3 +180,13 @@
 - Loading: connection overlay with spinner, elapsed seconds, honest free-server wake message after 4s, retry button after 15s; asset preload + Cache-Control (images 7d immutable, js/css 1h, html no-cache) + versioned css/js URLs.
 - Database: `DATABASE_URL` support added — state stored as JSONB in Postgres table `shinobi_state` via `pg`, server waits for DB load before listening, JSON state migrates up on first connect, `/health` reports `storage`. Without DATABASE_URL: JSON file fallback (ephemeral on Render free). Fallback verified locally with a dead DATABASE_URL; success path NOT verified (no Postgres available in build env, no credentials). To make permanent: create free Postgres (Neon/Supabase/Render), set DATABASE_URL env var on Render, redeploy, check /health shows `"storage":"postgres"`.
 - Tests: 71 checks passed (5 new: enemy art, pose sheets, animation/VFX code, loading overlay, health storage). Local HTTP 200 + cache headers verified for page/health/js/css/new art.
+
+## Update 2026-12-20 (reference-video cumulative update, local, NOT deployed)
+- Element advantage cycle fire>wind>lightning>earth>water>fire, +20%/-20% server-validated in dealDamage, SUPER EFFECTIVE/RESISTED log + floating feedback.
+- Varied arenas by mission (temple/rocky sunset/festival night/dojo/grass) via CSS filters/overlays on existing arena art; room.arena in state.
+- Skill long-press/hover tooltips (level/power/CP/cooldown/effect), numeric turn-timer seconds with urgent state, Auto battle toggle (persisted, picks strongest usable ninjutsu else charge/attack).
+- Redeem Congratulations celebration overlay with rarity-framed reward tiles + Claim (account & guest); rarity gradient frames in shop/gear/summons.
+- Hunting House tab: graded boss ladder (Giant Hunt Wolf, Hunting Oni, Legendary Hunting Dragon, double-boss Zaroth+Oni), huge legendary rendering, level locks.
+- Seasonal festival village: lantern decorations + side event rail (events/redeem/hunting/festival toggle, persisted).
+- Tests: 77 checks passed incl. advantage cycle, hunting ladder, live double-boss spawn, arena mapping.
+- Partial: arenas are CSS treatments of existing art (no new backgrounds generated, usage-limited); auto battle is simple heuristic; no live iPhone QA.
