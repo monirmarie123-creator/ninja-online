@@ -40,6 +40,10 @@ const ITEMS = [
   { id: 'mat-iron', slot: 'material', icon: '⛏️', name: 'خام الحديد', nameEn: 'Iron Ore', rarity: 'common', price: 30, stats: {} },
   { id: 'mat-crystal', slot: 'material', icon: '💎', name: 'بلورة الطاقة', nameEn: 'Energy Crystal', rarity: 'rare', price: 160, stats: {} },
   { id: 'mat-dragon', slot: 'material', icon: '🐲', name: 'حرشفة تنين', nameEn: 'Dragon Scale', rarity: 'epic', price: 500, stats: {} },
+  // Original celebration set (Moonfang) — granted by redeem code, also in shop catalog
+  { id: 'blade-moonfang', slot: 'weapon', icon: '🌙', name: 'نصل ناب القمر', nameEn: 'Moonfang Blade', rarity: 'epic', price: 1100, stats: { attack: 17, crit: 0.05, speed: 2 } },
+  { id: 'armor-moonfang', slot: 'armor', icon: '🦉', name: 'عباءة ناب القمر', nameEn: 'Moonfang Cloak', rarity: 'epic', price: 1000, stats: { defense: 13, hp: 110, dodge: 0.03 } },
+  { id: 'amulet-moonfang', slot: 'accessory', icon: '🔮', name: 'قلادة ناب القمر', nameEn: 'Moonfang Pendant', rarity: 'epic', price: 900, stats: { attack: 6, chakra: 30, speed: 2 } },
 ];
 const SUMMONS = [
   { id: 'fox-ember', icon: '🦊', name: 'ثعلب الجمر', nameEn: 'Ember Fox', rarity: 'rare', kind: 'attack', element: 'fire', price: 600, power: 2.2 },
@@ -48,6 +52,7 @@ const SUMMONS = [
   { id: 'wolf-storm', icon: '🐺', name: 'ذئب العاصفة', nameEn: 'Storm Wolf', rarity: 'epic', kind: 'attack', element: 'lightning', price: 1300, power: 3.0 },
   { id: 'bear-mountain', icon: '🐻', name: 'دب الجبل', nameEn: 'Mountain Bear', rarity: 'legendary', kind: 'buff', element: 'earth', price: 2400, power: 1 },
   { id: 'dragon-sky', icon: '🐉', name: 'تنين السماء', nameEn: 'Sky Dragon', rarity: 'mythic', kind: 'attack', element: 'wind', price: 5000, power: 4.2 },
+  { id: 'owl-moonlight', icon: '🦉', name: 'بومة ضوء القمر', nameEn: 'Moonlight Owl', rarity: 'epic', kind: 'heal', element: 'wind', price: 1400, power: 0.45 },
 ];
 const REGIONS = [
   { id: 'village', icon: '🌙', name: 'قرية ضوء القمر', nameEn: 'Moonlight Village', level: 1, npc: 'elder' },
@@ -98,6 +103,16 @@ const EVENTS = [
   { id: 'shadow-hunt', icon: '🌑', name: 'صيد الظلال', nameEn: 'Shadow Hunt', desc: 'مكافأة لمن يهزم الزعيم', descEn: 'Reward for boss slayers', startsAt: nowMs - 86400000, endsAt: nowMs + 14 * 86400000, rewards: { gold: 400, item: 'mat-crystal' }, requiresStat: { stat: 'bossKills', target: 1 } },
 ];
 const DAILY_REWARDS = [100, 150, 200, 250, 300, 400, 600]; // gold by streak day
+// Original redeem codes for SHINOBI LEGENDS only (public promo codes, once per account)
+const REDEEM_CODES = {
+  'MOONLIGHT2026': { title: 'احتفال قرية ضوء القمر', titleEn: 'Moonlight Village Celebration',
+    rewards: { gold: 500, gems: 50, xp: 100, items: ['blade-moonfang', 'armor-moonfang', 'amulet-moonfang'], summon: 'owl-moonlight' } },
+  'SHINOBI-START': { title: 'هدية بداية الشينوبي', titleEn: 'Shinobi Starter Gift',
+    rewards: { gold: 300, items: [{ id: 'potion-hp', qty: 3 }, { id: 'potion-chakra', qty: 2 }] } },
+  'BAMBOO-FEST': { title: 'مهرجان البامبو', titleEn: 'Bamboo Festival',
+    rewards: { gold: 250, xp: 100, items: [{ id: 'mat-crystal', qty: 2 }] } },
+};
+const normalizeCode = c => String(c || '').trim().toUpperCase().replace(/\s+/g, '');
 
 // ---------------- DB ----------------
 let db = { accounts: {}, sessions: {}, clans: {}, reports: [] };
@@ -154,7 +169,7 @@ function defaultAccount(username) {
     daily: { lastClaim: null, streak: 0 }, eventsClaimed: [],
     settings: { musicVol: 0.7, sfxVol: 0.9, muted: false, quality: 'high', animations: true, lang: 'ar', notifications: true },
     stats: { battles: 0, bossKills: 0, coopWins: 0, pvpWins: 0, goldEarned: 0, summonUses: 0 },
-    rewardedBattles: [],
+    rewardedBattles: [], redeemedCodes: [],
   };
 }
 function accountById(id) { return Object.values(db.accounts).find(a => a.id === id) || null; }
@@ -222,6 +237,25 @@ function grantRewards(a, rewards) {
   if (rewards.gold) { a.gold += rewards.gold; a.stats.goldEarned += rewards.gold; }
   if (rewards.gems) a.gems += rewards.gems;
   if (rewards.item) addItem(a, rewards.item, rewards.itemQty || 1);
+  if (Array.isArray(rewards.items)) for (const it of rewards.items) {
+    if (typeof it === 'string') addItem(a, it, 1); else if (it && it.id) addItem(a, it.id, it.qty || 1);
+  }
+  if (rewards.summon && summonById(rewards.summon)) {
+    if (!a.summons.owned[rewards.summon]) a.summons.owned[rewards.summon] = { level: 1 };
+    if (!a.summons.equipped) a.summons.equipped = rewards.summon;
+  }
+}
+function redeemForAccount(a, rawCode) {
+  const code = normalizeCode(rawCode);
+  const def = REDEEM_CODES[code];
+  if (!def) return { ok: false, error: 'الكود غير صحيح. تأكد من كتابته كما هو.' };
+  if (!Array.isArray(a.redeemedCodes)) a.redeemedCodes = [];
+  if (a.redeemedCodes.includes(code)) return { ok: false, error: 'استعملت هذا الكود من قبل على هذا الحساب.' };
+  a.redeemedCodes.push(code);
+  grantRewards(a, def.rewards);
+  sendMail(a, { kind: 'redeem', title: `🎁 كود مكافأة: ${def.title}`, titleEn: `🎁 Redeem code: ${def.titleEn}`,
+    body: 'أُضيفت المكافآت إلى حسابك وحقيبتك واستدعاءاتك.', bodyEn: 'Rewards were added to your account, bag and summons.' });
+  return { ok: true, code, title: def.title, titleEn: def.titleEn, rewards: def.rewards };
 }
 function sendMail(a, mail) {
   a.mail.unshift(Object.assign({ id: uid(), at: Date.now(), read: false, claimed: false }, mail));
@@ -292,6 +326,7 @@ function handle(ws, msg, ctx) {
       if (Array.isArray(msg.character.team)) a.character.team = msg.character.team.slice(0, 2);
     }
     db.accounts[key] = a;
+    if (Array.isArray(msg.guestCodes)) for (const c of msg.guestCodes.slice(0, 10)) redeemForAccount(a, c);
     sendMail(a, { kind: 'system', title: '🥷 مرحبًا بك في SHINOBI LEGENDS', titleEn: '🥷 Welcome to SHINOBI LEGENDS', body: 'هدية البداية: 200 ذهب', bodyEn: 'Starter gift: 200 gold', rewards: { gold: 200 } });
     const token = bindSession(a);
     return replyAccount({ token });
@@ -382,6 +417,11 @@ function handle(ws, msg, ctx) {
         if (s[k] !== undefined) a.settings[k] = s[k];
       }
       return done();
+    }
+    case 'redeem_code': {
+      const r = redeemForAccount(a, msg.code);
+      if (!r.ok) return err(r.error);
+      return done({ redeem: { code: r.code, title: r.title, titleEn: r.titleEn } });
     }
     case 'buy_item': {
       const item = itemById(msg.itemId);
@@ -804,4 +844,4 @@ function summonAction(room, player, fighter, target, allies, helpers) {
   return null;
 }
 
-module.exports = { handle, attachToPlayer, onBattleFinish, onDisconnect, summonAction, catalogs, equipBonuses, _db: () => db };
+module.exports = { handle, attachToPlayer, onBattleFinish, onDisconnect, summonAction, catalogs, equipBonuses, redeemForAccount, REDEEM_CODES, _db: () => db };
