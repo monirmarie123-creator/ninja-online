@@ -18,6 +18,13 @@ const COMPANIONS = [
   { id: 'saki', name: 'ساكي', nameEn: 'Saki', role: 'defender', element: 'water', gender: 'female', color: '#7209b7' },
 ];
 const ROLES = { attacker: ['مهاجم', 'Attacker'], support: ['داعم', 'Support'], defender: ['مدافع', 'Defender'] };
+const ART = { female:'assets/hero-female.webp', male:'assets/hero-male.webp', boss:'assets/boss-zaroth.webp',
+  yuna:'assets/companion-water.webp', goro:'assets/companion-earth.webp', ren:'assets/companion-wind.webp' };
+function artFor(f){ if(!f) return null;
+  if(f.isMain) return ART[f.gender==='female'?'female':'male'];
+  if((f.nameEn||'').includes('Zaroth')) return ART.boss;
+  const c=COMPANIONS.find(x=>x.id===f.id||x.nameEn===f.nameEn);
+  return c?ART[c.id]||null:null; }
 const SEAL_NAMES = { tiger: ['نمر 🐯', 'Tiger'], dragon: ['تنين 🐉', 'Dragon'], snake: ['ثعبان 🐍', 'Snake'], bird: ['طائر 🐦', 'Bird'], ram: ['كبش 🐏', 'Ram'], horse: ['حصان 🐴', 'Horse'], monkey: ['قرد 🐵', 'Monkey'], rat: ['فأر 🐭', 'Rat'], ox: ['ثور 🐂', 'Ox'], boar: ['خنزير بري 🐗', 'Boar'] };
 let SKILLS = null; // from server state; fallback for skill tree before connecting
 const FALLBACK_SKILLS = {
@@ -59,6 +66,10 @@ const T = {
   how1t: ['1) اصنع نينجاك', '1) Create your ninja'], how1: ['اختر الجنس والعنصر ولون الزي ورفيقين لفريقك.', 'Pick gender, element, outfit and 2 companions.'],
   how2t: ['2) ادعُ صديقك', '2) Invite a friend'], how2: ['أنشئ غرفة أرينا أو مهمة مشتركة وشارك الرابط أو الرمز.', 'Create an arena or co-op room and share the link or code.'],
   how3t: ['3) قاتل بالمهارات', '3) Fight with skills'], how3: ['أختام يد، شحن شاكرا بهالة، ألتميت وهجوم مشترك!', 'Hand seals, chakra aura charge, ultimates and combined attacks!'],
+  soloTitle: ['🗡️ المغامرة الفردية (الأساسية)', '🗡️ Solo Adventure (main mode)'],
+  soloSub: ['العب وحدك مع فريقك ضد الظلال — بدون تسجيل وبدون أصدقاء.', 'Play alone with your team vs the shadows — no login, no friends needed.'],
+  onlineTitle: ['🌐 الأونلاين مع الأصدقاء (اختياري)', '🌐 Online with friends (optional)'],
+  soloStage: ['مهمة فردية', 'Solo mission'], locked: ['مقفلة', 'Locked'],
 };
 const t = k => (T[k] ? T[k][lang === 'ar' ? 0 : 1] : k);
 const elName = e => lang === 'ar' ? ELEMENTS[e].name : ELEMENTS[e].nameEn;
@@ -70,13 +81,13 @@ function applyLang() {
   $('#langBtn').textContent = lang === 'ar' ? '🌐 English' : '🌐 العربية';
   $('#joinCodeInput').placeholder = lang === 'ar' ? 'رمز الغرفة' : 'Room code';
   localStorage.setItem('shinobi-lang', lang);
-  buildPickers(); renderPreview(); renderProfileChip();
+  buildPickers(); renderPreview(); renderProfileChip(); renderSolo();
   if (state) render();
 }
 
 // ---------- profile ----------
 const profile = Object.assign(
-  { name: '', gender: 'male', element: 'fire', color: COLORS[0], xp: 0, gold: 0, wins: 0, team: ['kaito', 'yuna'], rewarded: [] },
+  { name: '', gender: 'male', element: 'fire', color: COLORS[0], xp: 0, gold: 0, wins: 0, team: ['kaito', 'yuna'], rewarded: [], soloStage: 1 },
   JSON.parse(localStorage.getItem('ninja-online-profile') || '{}')
 );
 if (!Array.isArray(profile.team) || profile.team.length !== 2) profile.team = ['kaito', 'yuna'];
@@ -372,7 +383,7 @@ function onMessage(msg) {
 function myPlayer() { return state && state.players.find(p => p.id === myId); }
 function mySide() {
   const f = state && state.fighters.find(x => x.id === myId);
-  return f ? f.side : (state && state.mode === 'coop' ? 'players' : null);
+  return f ? f.side : (state && (state.mode === 'coop' || state.mode === 'solo') ? 'players' : null);
 }
 function playerPayload() {
   profile.name = $('#nameInput').value.trim() || 'نينجا';
@@ -394,13 +405,13 @@ function render() {
   else { show('battle'); AudioFX.music(state.phase === 'battle' ? 'battle' : 'lobby'); renderBattle(); }
   if (state.phase === 'finished' && state.battleId && !profile.rewarded.includes(state.battleId)) {
     profile.rewarded.push(state.battleId);
-    const won = state.mode === 'coop' ? state.winner === 'players' : state.winner === myId;
+    const won = (state.mode === 'coop' || state.mode === 'solo') ? state.winner === 'players' : state.winner === myId;
     if (state.rewards && !(window.MetaUI && MetaUI.account)) {
-      const full = won || state.mode === 'coop';
+      const full = won || state.mode === 'coop' || state.mode === 'solo';
       profile.xp += full ? state.rewards.xp : Math.floor(state.rewards.xp / 3);
       profile.gold += full ? state.rewards.gold : Math.floor(state.rewards.gold / 3);
     }
-    if (won) profile.wins += 1;
+    if (won) { profile.wins += 1; if (state.mode === 'solo') profile.soloStage = Math.max(profile.soloStage || 1, Math.min(3, (state.stage || 1) + 1)); }
     saveProfile();
     AudioFX.sfx(won ? 'win' : 'lose');
   }
@@ -411,7 +422,7 @@ function renderRoom() {
   $('#roomCode').textContent = state.code;
   const cards = state.players.map(p => `
     <div class="player-card ${p.ready ? 'ready' : ''}">
-      <div class="teamline">${ninjaSVG(p, 92)}${p.team.map(cid => { const c = COMPANIONS.find(x => x.id === cid); return c ? ninjaSVG(c, 66) : ''; }).join('')}</div>
+      <div class="teamline">${`<img class="room-img" src="${p.gender==='female'?ART.female:ART.male}" alt="">`}${p.team.map(cid => { const c = COMPANIONS.find(x => x.id === cid); return c ? ninjaSVG(c, 66) : ''; }).join('')}</div>
       <div class="pname">${escapeHtml(p.name)} ${p.id === myId ? '(' + t('you') + ')' : ''}</div>
       <div class="pmeta">${ELEMENTS[p.element].icon} ${elName(p.element)} • ${t('level')} ${p.level}</div>
       <div class="pmeta">${p.team.map(cid => { const c = COMPANIONS.find(x => x.id === cid); return c ? fName(c) : ''; }).join(' + ')}</div>
@@ -432,7 +443,7 @@ function fighterHTML(f) {
   const statuses = (f.statuses || []).map(s => `<span title="${lang === 'ar' ? s.name : s.nameEn}">${s.icon}${s.turns}</span>`).join(' ');
   return `<div class="fighter ${f.isEnemy || f.side !== mySide() ? 'enemy' : ''} ${f.alive ? '' : 'dead'} ${state.turnFighterId === f.id ? 'active-turn' : ''}" data-fighter="${f.id}">
     <div class="aura" style="background:radial-gradient(circle, ${el.color}cc 0%, ${el.color}44 45%, transparent 70%)"></div>
-    <div class="art">${ninjaSVG(Object.assign({}, f, { mood: !f.alive ? 'defeat' : (f.hp / f.maxHp <= 0.3 ? 'determined' : 'determined') }), 132)}</div>
+    <div class="art">${artFor(f)?`<img class="fighter-img" src="${artFor(f)}" alt="">`:ninjaSVG(Object.assign({}, f, { mood: !f.alive ? 'defeat' : 'determined' }), 132)}</div>
     <div class="plate">
       <div class="fname">${f.icon ? f.icon + ' ' : ''}${escapeHtml(fName(f))}${f.id === myId ? ' (' + t('you') + ')' : ''}${f.defending ? ' 🛡️' : ''}${f.chargeBonus ? ' 💪' : ''}</div>
       <div class="status-row">${statuses}</div>
@@ -484,7 +495,7 @@ function renderBattle() {
   renderActions(active, myTurn);
   const overlay = $('#finishOverlay');
   if (state.phase === 'finished') {
-    const won = state.mode === 'coop' ? state.winner === 'players' : state.winner === myId;
+    const won = (state.mode === 'coop' || state.mode === 'solo') ? state.winner === 'players' : state.winner === myId;
     $('#finishTitle').textContent = won ? t('victory') : t('defeat');
     $('#finishRewards').textContent = state.rewards ? `${t('rewards')}: ⭐ ${state.rewards.xp} ${t('xp')} • 🪙 ${state.rewards.gold} ${t('gold')}` : '';
     overlay.classList.remove('hidden');
@@ -663,15 +674,11 @@ setInterval(() => {
 
 // ---------- home wiring ----------
 function renderPreview() {
-  $('#charPreview').innerHTML = ninjaSVG(profile, 186)
+  const heroArt = profile.gender === 'female' ? ART.female : ART.male;
+  $('#charPreview').innerHTML = `<img class="preview-img" src="${heroArt}" alt="">`
     + `<div class="preview-name">${ELEMENTS[profile.element].icon} ${escapeHtml(profile.name || (lang === 'ar' ? 'نينجا جديد' : 'New Ninja'))}</div>`;
   const hero = $('#splashHero');
-  if (hero) {
-    const comps = profile.team.map(id => COMPANIONS.find(c => c.id === id)).filter(Boolean);
-    hero.innerHTML = (comps[0] ? `<div class="hero-side">${ninjaSVG(comps[0], 118)}</div>` : '')
-      + `<div class="hero-main">${ninjaSVG(profile, 196)}</div>`
-      + (comps[1] ? `<div class="hero-side">${ninjaSVG(comps[1], 118)}</div>` : '');
-  }
+  if (hero) hero.innerHTML = '';
 }
 function buildPickers() {
   $('#nameInput').value = profile.name || '';
@@ -691,7 +698,7 @@ function buildPickers() {
   });
   $('#companionGrid').innerHTML = COMPANIONS.map(c => `
     <button class="companion ${profile.team.includes(c.id) ? 'selected' : ''}" data-comp="${c.id}">
-      ${ninjaSVG(c, 84)}
+      ${ART[c.id]?`<img class="companion-img" src="${ART[c.id]}" alt="">`:ninjaSVG(c, 84)}
       <div class="cname">${fName(c)} ${profile.team.includes(c.id) ? '✅' : ''}</div>
       <div class="cmeta">${ELEMENTS[c.element].icon} ${elName(c.element)} • ${ROLES[c.role][lang === 'ar' ? 0 : 1]}</div>
     </button>`).join('');
@@ -712,10 +719,16 @@ function buildPickers() {
     };
   });
 }
-async function createRoom(mode) {
+function renderSolo() {
+  const box = $('#soloActions'); if (!box) return;
+  const unlocked = profile.soloStage || 1;
+  box.innerHTML = [1,2,3].map(st => `<button class="big ${st===unlocked?'primary':'coop'}" data-solo="${st}" ${st>unlocked?'disabled style="opacity:.45"':''}>${st>unlocked?'🔒':'🗡️'} ${t('soloStage')} ${st}${st>unlocked?' — '+t('locked'):''}</button>`).join('');
+  box.querySelectorAll('[data-solo]').forEach(b => b.onclick = () => createRoom('solo', Number(b.dataset.solo)));
+}
+async function createRoom(mode, stage) {
   AudioFX.ensure(); AudioFX.sfx('tap');
   $('#homeError').textContent = '';
-  try { await connect(); send({ type: 'create_room', mode, player: playerPayload() }); }
+  try { await connect(); send({ type: 'create_room', mode, stage: stage || 1, player: playerPayload() }); }
   catch (e) { $('#homeError').textContent = e.message; }
 }
 async function joinRoom(code) {
@@ -787,6 +800,7 @@ function init() {
   $('#playBtn').onclick = enterVillage;
   $('#guestBtn').onclick = enterVillage;
   $('#splashLoginBtn').onclick = () => { AudioFX.ensure(); AudioFX.sfx('tap'); if (window.MetaUI) MetaUI.open('account'); };
+  const ssb=$('#splashSettingsBtn'); if(ssb) ssb.onclick=()=>{AudioFX.ensure();AudioFX.sfx('tap');$('#settingsPanel').classList.toggle('hidden');};
   $('#howBtn').onclick = () => { AudioFX.ensure(); AudioFX.sfx('tap'); $('#howCards').classList.toggle('hidden'); };
   renderPreview();
   show('splash');

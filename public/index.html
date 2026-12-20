@@ -34,6 +34,7 @@
 <main>
 
   <section id="screen-splash" class="screen">
+    <img class="splash-art" src="assets/opening-art.webp" alt="">
     <div class="splash-scene" aria-hidden="true">
       <div class="splash-moon"></div>
       <div class="splash-mountains"></div>
@@ -44,9 +45,11 @@
       <div class="splash-leaves">🍃&nbsp;&nbsp;🍂&nbsp;&nbsp;&nbsp;🍃&nbsp;&nbsp;&nbsp;&nbsp;🍂</div>
     </div>
     <div class="splash-card">
+      <div class="title-plaque">
       <div class="splash-kicker">🥷 2D ANIME ONLINE RPG</div>
       <h1 class="splash-title">SHINOBI<br>LEGENDS</h1>
       <p class="splash-tag" data-i18n="splashTag">أساطير الشينوبي — قاتل مع أصدقائك أونلاين!</p>
+      </div>
       <div id="splashHero"></div>
       <div class="splash-actions">
         <button id="playBtn" class="big primary splash-play" data-i18n="play">▶️ العب الآن</button>
@@ -54,6 +57,7 @@
           <button id="splashLoginBtn" class="big ghost" data-i18n="loginBtn">👤 تسجيل الدخول / حساب</button>
           <button id="guestBtn" class="big ghost" data-i18n="guestBtn">🥷 العب كضيف</button>
           <button id="howBtn" class="big ghost" data-i18n="howBtn">❓ كيف تلعب؟</button>
+          <button id="splashSettingsBtn" class="big ghost">⚙️ <span data-i18n="settings">الإعدادات</span></button>
         </div>
       </div>
       <div id="howCards" class="how-cards hidden">
@@ -86,9 +90,13 @@
       </div>
       <h2 data-i18n="teamTitle">👥 فريقك: اختر رفيقين</h2>
       <div id="companionGrid"></div>
+      <h2 data-i18n="soloTitle">🗡️ المغامرة الفردية (الأساسية)</h2>
+      <p class="sub" data-i18n="soloSub">العب وحدك مع فريقك ضد الظلال — بدون تسجيل وبدون أصدقاء.</p>
+      <div class="actions" id="soloActions"></div>
+      <h2 data-i18n="onlineTitle">🌐 الأونلاين مع الأصدقاء (اختياري)</h2>
       <div class="actions">
-        <button id="createArenaBtn" class="big primary" data-i18n="createArena">⚔️ إنشاء غرفة أرينا (فريق ضد فريق)</button>
-        <button id="createCoopBtn" class="big coop" data-i18n="createCoop">🤝 إنشاء مهمة مشتركة (مع صديق)</button>
+        <button id="createArenaBtn" class="big ghost" data-i18n="createArena">⚔️ إنشاء غرفة أرينا (فريق ضد فريق)</button>
+        <button id="createCoopBtn" class="big ghost" data-i18n="createCoop">🤝 إنشاء مهمة مشتركة (مع صديق)</button>
       </div>
       <div class="join-row">
         <input id="joinCodeInput" maxlength="5" placeholder="رمز الغرفة" autocomplete="off">

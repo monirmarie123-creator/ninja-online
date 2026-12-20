@@ -216,3 +216,28 @@ body.on-splash{background:linear-gradient(180deg,#0b1030 0%,#1c2a5e 42%,#2e5d4b 
 .fighter{width:140px}
 .fighter .art{height:178px}
 @media(max-width:760px){.fighter{width:100px}.fighter .art{height:132px}.splash-torii{display:none}.splash-bamboo{width:64px}}
+
+/* ===== Cinematic opening + generated key art ===== */
+#screen-splash{min-height:calc(100dvh - 104px);border:3px solid #d4a017;box-shadow:0 0 40px rgba(212,160,23,.35)}
+.splash-art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 62%}
+#screen-splash::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(5,8,28,.42),transparent 34%,transparent 58%,rgba(5,8,28,.72));pointer-events:none}
+.splash-scene{display:none}
+.splash-card{display:flex;flex-direction:column;align-items:center;min-height:calc(100dvh - 104px);padding:14px 16px 22px}
+.title-plaque{position:relative;background:linear-gradient(180deg,rgba(28,18,6,.88),rgba(58,38,10,.82));border:3px solid #d4a017;outline:2px solid rgba(255,233,168,.55);outline-offset:-8px;border-radius:18px;padding:12px 44px 14px;box-shadow:0 10px 34px rgba(0,0,0,.65),inset 0 0 24px rgba(255,183,3,.25)}
+.title-plaque::before,.title-plaque::after{content:"◆";position:absolute;top:50%;transform:translateY(-50%);color:#ffe9a8;font-size:20px;text-shadow:0 0 10px #ffb703}
+.title-plaque::before{inset-inline-start:12px}.title-plaque::after{inset-inline-end:12px}
+.splash-title{font-size:clamp(38px,7.5vw,72px)}
+#splashHero{display:none}
+.splash-actions{margin-top:auto;width:min(560px,94%)}
+.splash-play{font-size:32px;padding:20px;border:3px solid #ffe9a8;border-radius:20px;background:linear-gradient(180deg,#ffb703,#f77f00 55%,#d9480f);color:#fff8e6;text-shadow:0 2px 6px rgba(0,0,0,.55);box-shadow:0 0 34px rgba(255,160,40,.75),0 8px 0 #7a2d08,4px 10px 24px rgba(0,0,0,.6)}
+.splash-row .big{border:2px solid rgba(255,233,168,.75);color:#fff8e6;font-weight:900}
+.how-cards{width:min(760px,96%)}
+.preview{padding:0;min-height:300px;justify-content:flex-end}
+.preview-img{width:100%;height:300px;object-fit:cover;object-position:center 18%;display:block}
+.preview-name{position:relative;margin-top:-42px;background:rgba(5,8,28,.72);width:100%;text-align:center;padding:8px 0}
+.companion-img{width:100%;height:150px;object-fit:cover;object-position:center 16%;border-radius:12px;display:block}
+.room-img{width:74px;height:104px;object-fit:cover;object-position:center 14%;border-radius:12px;border:2px solid #d4a017}
+.fighter .art{height:190px}
+.fighter-img{height:190px;width:132px;object-fit:cover;object-position:center 12%;border-radius:16px;border:2px solid rgba(255,233,168,.8);box-shadow:0 10px 26px rgba(0,0,0,.5)}
+.fighter.enemy .art{animation-name:breathe}
+@media(max-width:760px){.fighter .art{height:140px}.fighter-img{height:140px;width:98px}.preview-img{height:230px}.splash-play{font-size:26px;padding:16px}.title-plaque{padding:10px 30px 12px}}
