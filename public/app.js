@@ -50,7 +50,8 @@ const POSES = { male:{idle:'assets/poses/hero-male-idle.webp',run:'assets/poses/
 function poseFor(f,pose){ return f && f.isMain ? (POSES[f.gender==='female'?'female':'male'][pose]||null) : null; }
 const ANIM_STATES=['idle','run','punch','kick','hurt','cast','defend','dodge','charge','victory','defeat'];
 function setPose(el,f,pose){ if(!el) return; el.dataset.state=pose; ANIM_STATES.forEach(x=>el.classList.toggle('state-'+x,x===pose)); const img=el.querySelector('.fighter-img'); const src=poseFor(f,pose==='charge'||pose==='defend'?'cast':pose==='dodge'||pose==='victory'?'idle':pose); if(img&&src&&img.getAttribute('src')!==src) img.src=src; }
-function preloadArt(){ const urls=[...Object.values(POSES.male),...Object.values(POSES.female),'assets/cut/enemy-bandit.webp','assets/cut/enemy-thief.webp','assets/cut/enemy-pirate.webp','assets/cut/enemy-assassin.webp','assets/cut/enemy-dragon.webp','assets/arena-bg.webp']; urls.forEach(u=>{ const i=new Image(); i.src=u; }); }
+const ARENA_ART={temple:'assets/arena-temple.webp',rocky:'assets/arena-rocky.webp',festival:'assets/arena-festival.webp',grass:'assets/arena-bg.webp',dojo:'assets/arena-bg.webp'};
+function preloadArt(){ const urls=[...Object.values(POSES.male),...Object.values(POSES.female),'assets/cut/enemy-bandit.webp','assets/cut/enemy-thief.webp','assets/cut/enemy-pirate.webp','assets/cut/enemy-assassin.webp','assets/cut/enemy-dragon.webp','assets/arena-bg.webp','assets/arena-temple.webp','assets/arena-rocky.webp','assets/arena-festival.webp']; urls.forEach(u=>{ const i=new Image(); i.src=u; }); }
 const CUT = {}; Object.keys(ART).forEach(k=>{ CUT[k]=ART[k].replace('assets/','assets/cut/'); });
 function cutFor(f){ const a=artFor(f); return a.replace('assets/','assets/cut/'); }
 const SEAL_NAMES = { tiger: ['نمر 🐯', 'Tiger'], dragon: ['تنين 🐉', 'Dragon'], snake: ['ثعبان 🐍', 'Snake'], bird: ['طائر 🐦', 'Bird'], ram: ['كبش 🐏', 'Ram'], horse: ['حصان 🐴', 'Horse'], monkey: ['قرد 🐵', 'Monkey'], rat: ['فأر 🐭', 'Rat'], ox: ['ثور 🐂', 'Ox'], boar: ['خنزير بري 🐗', 'Boar'] };
@@ -673,15 +674,15 @@ function fighterHTML(f, idx, total, isFoe) {
   const chPct = f.maxChakra ? Math.max(0, Math.round(100 * f.chakra / f.maxChakra)) : 0;
   const el = ELEMENTS[f.element] || ELEMENTS.fire;
   const statuses = (f.statuses || []).map(s => `<span title="${lang === 'ar' ? s.name : s.nameEn}">${s.icon}${s.turns}</span>`).join(' ');
-  const big = f.kind === 'legendary' ? 1.75 : /Zaroth|wolf|oni|brute|dragon/i.test(f.nameEn || '') ? 1.42 : 1;
-  const slots = total <= 1 ? [[9, 15, 1.05]]
-    : total === 2 ? [[3, 21, .92], [18, 13, 1.05]]
-    : total === 3 ? [[1, 22, .9], [14, 13, 1.06], [26, 23, .9]]
-    : [[0, 30, .76], [10, 21, .86], [21, 13, 1], [30, 25, .82], [5, 38, .68], [24, 37, .68]];
+  const big = f.kind === 'legendary' ? 1.95 : /Zaroth|wolf|oni|brute|dragon/i.test(f.nameEn || '') ? 1.55 : 1;
+  const slots = total <= 1 ? [[10, 14, 1]]
+    : total === 2 ? [[4, 20, .88], [20, 12, 1]]
+    : total === 3 ? [[0, 21, .86], [15, 12, 1], [28, 22, .86]]
+    : [[0, 29, .74], [11, 20, .84], [23, 12, .96], [32, 24, .8], [6, 37, .66], [26, 36, .66]];
   const sl = slots[Math.min(idx, slots.length - 1)];
   const pos = isFoe ? `right:${sl[0]}%` : `left:${sl[0]}%`;
   const initState = f.alive ? 'idle' : 'defeat';
-  return `<div class="fighter ${isFoe ? 'enemy' : ''} ${f.alive ? '' : 'dead'} state-${initState} ${state.turnFighterId === f.id ? 'active-turn' : ''}" data-fighter="${f.id}" data-state="${initState}" style="${pos};bottom:${sl[1]}%;--fs:${(sl[2] * big).toFixed(2)};z-index:${10 + Math.round((16 - sl[1]))}">
+  return `<div class="fighter ${isFoe ? 'enemy' : ''} ${f.isMain ? 'main-fighter' : 'pose-fx'} ${f.alive ? '' : 'dead'} state-${initState} ${state.turnFighterId === f.id ? 'active-turn' : ''}" data-fighter="${f.id}" data-state="${initState}" style="${pos};bottom:${sl[1]}%;--fs:${(sl[2] * big).toFixed(2)};z-index:${10 + Math.round((16 - sl[1]))}">
     <div class="plate">
       <div class="fname">${escapeHtml(fName(f))}${f.id === myId ? ' (' + t('you') + ')' : ''}${f.defending ? ' 🛡️' : ''}${f.chargeBonus ? ' 💪' : ''}${statuses ? ' <span class="status-row">' + statuses + '</span>' : ''}</div>
       <div class="stat-row"><div class="bar hp ${hpPct <= 30 ? 'low' : ''}"><i style="width:${hpPct}%"></i></div><span class="stat-num">HP ${f.hp}/${f.maxHp}</span></div>
@@ -694,7 +695,7 @@ function fighterHTML(f, idx, total, isFoe) {
   </div>`;
 }
 function renderBattle() {
-  const stageEl = $('#stage'); if (stageEl) stageEl.dataset.arena = state.arena || 'dojo';
+  const stageEl = $('#stage'); if (stageEl) stageEl.dataset.arena = state.arena || 'dojo'; const bgEl=$('#arenaBg'); const bgSrc=ARENA_ART[state.arena]||ARENA_ART.dojo; if(bgEl&&bgEl.getAttribute('src')!==bgSrc) bgEl.src=bgSrc;
   const side = mySide();
   const allies = state.fighters.filter(f => f.side === side);
   const foes = state.fighters.filter(f => f.side !== side);
