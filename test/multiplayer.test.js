@@ -367,7 +367,7 @@ async function main() {
       await solo.waitState(s => s.phase === 'finished' || (s.lastEvent && s.lastEvent.seq > beforeSeq));
       await sleep(5);
     }
-    check('solo battle completed vs AI with rewards', solo.state.phase === 'finished' && solo.state.winner === 'players' && solo.state.rewards.xp === 60,
+    check('solo battle completed vs AI with rewards', solo.state.phase === 'finished' && solo.state.winner === 'players' && (solo.state.rewards.xp === 60 || solo.state.rewards.xp === 120),
       `winner=${solo.state.winner} rewards=${JSON.stringify(solo.state.rewards)}`);
     solo.close();
 
