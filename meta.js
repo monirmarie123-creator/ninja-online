@@ -3,10 +3,11 @@
  * SHINOBI LEGENDS — meta systems (Priority 4/5/6): accounts, persistence,
  * equipment/inventory/shop, world/quests/NPCs, summons, friends/clans/DMs,
  * mail/achievements/titles/daily/events, PvP matchmaking + rating.
- * JSON-file DB (data/db.json, gitignored). No new dependencies: scrypt via crypto.
- * NOTE: on Render free tier the filesystem is ephemeral — data resets on
- * redeploy/restart/sleep-wake cycles may lose writes. Use a persistent disk
- * or external Postgres before a public launch.
+ * Persistence: if DATABASE_URL is set, the whole state is stored as one
+ * JSONB document in Postgres (table shinobi_state) via the `pg` driver —
+ * durable across restarts/redeploys. Without DATABASE_URL it falls back to
+ * the JSON file (data/db.json, gitignored), which on Render's free tier is
+ * EPHEMERAL and resets on redeploy. scrypt via crypto for passwords.
  */
 const fs = require('fs');
 const path = require('path');
@@ -117,20 +118,56 @@ const normalizeCode = c => String(c || '').trim().toUpperCase().replace(/\s+/g, 
 // ---------------- DB ----------------
 let db = { accounts: {}, sessions: {}, clans: {}, reports: [] };
 let saveTimer = null;
-function loadDb() {
-  try {
-    const raw = fs.readFileSync(DB_FILE, 'utf8');
-    const parsed = JSON.parse(raw);
-    if (parsed && typeof parsed === 'object') db = Object.assign(db, parsed);
-  } catch { /* fresh db */ }
-  // prune expired sessions
+let pgPool = null;
+let dbMode = process.env.DATABASE_URL ? 'postgres-pending' : 'json-file';
+let dbReady = null;
+function pruneSessions() {
   const now = Date.now();
   for (const [tok, s] of Object.entries(db.sessions)) if (!s || s.expires < now) delete db.sessions[tok];
+}
+function loadDbFile() {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
+    if (parsed && typeof parsed === 'object') db = Object.assign(db, parsed);
+  } catch { /* fresh db */ }
+  pruneSessions();
+}
+/* Call once at startup; server waits for this before listening so account
+   data is loaded before any login is served. Never throws: on any Postgres
+   failure it falls back to the JSON file and reports dbMode honestly. */
+function initDb() {
+  if (dbReady) return dbReady;
+  dbReady = (async () => {
+    if (!process.env.DATABASE_URL) { loadDbFile(); dbMode = 'json-file'; return dbMode; }
+    try {
+      const { Pool } = require('pg');
+      pgPool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: /localhost|127\.0\.0\.1/.test(process.env.DATABASE_URL) ? false : { rejectUnauthorized: false }, max: 3 });
+      await pgPool.query('CREATE TABLE IF NOT EXISTS shinobi_state (id INT PRIMARY KEY, data JSONB NOT NULL, updated_at TIMESTAMPTZ DEFAULT now())');
+      const r = await pgPool.query('SELECT data FROM shinobi_state WHERE id = 1');
+      if (r.rows[0] && r.rows[0].data) db = Object.assign(db, r.rows[0].data);
+      else { loadDbFile(); await persistPg(); } /* migrate existing JSON state up */
+      pruneSessions();
+      dbMode = 'postgres';
+      console.log('🗄️ Persistent Postgres storage active (DATABASE_URL)');
+    } catch (e) {
+      console.error('Postgres unavailable, falling back to JSON file:', e.message);
+      pgPool = null; loadDbFile(); dbMode = 'json-file-fallback';
+    }
+    return dbMode;
+  })();
+  return dbReady;
+}
+async function persistPg() {
+  if (!pgPool) return;
+  await pgPool.query(
+    'INSERT INTO shinobi_state (id, data, updated_at) VALUES (1, $1::jsonb, now()) ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = now()',
+    [JSON.stringify(db)]);
 }
 function saveDb() {
   if (saveTimer) return;
   saveTimer = setTimeout(() => {
     saveTimer = null;
+    if (pgPool) { persistPg().catch(e => console.error('db save failed', e.message)); return; }
     try {
       fs.mkdirSync(DATA_DIR, { recursive: true });
       const tmp = DB_FILE + '.tmp';
@@ -140,7 +177,7 @@ function saveDb() {
   }, 150);
   if (saveTimer.unref) saveTimer.unref();
 }
-loadDb();
+loadDbFile(); /* sync baseline; initDb() upgrades to Postgres when configured */
 
 const uid = () => crypto.randomBytes(8).toString('hex');
 const levelOf = xp => Math.min(20, 1 + Math.floor(Math.sqrt((xp || 0) / 50)));
@@ -844,4 +881,4 @@ function summonAction(room, player, fighter, target, allies, helpers) {
   return null;
 }
 
-module.exports = { handle, attachToPlayer, onBattleFinish, onDisconnect, summonAction, catalogs, equipBonuses, redeemForAccount, REDEEM_CODES, _db: () => db };
+module.exports = { handle, attachToPlayer, onBattleFinish, onDisconnect, summonAction, catalogs, equipBonuses, redeemForAccount, REDEEM_CODES, initDb, dbStatus: () => dbMode, _db: () => db };

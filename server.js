@@ -855,7 +855,7 @@ const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost');
   if (url.pathname === '/health') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ ok: true, game: 'SHINOBI LEGENDS', rooms: rooms.size, accounts: Object.keys(meta._db().accounts).length, uptime: Math.round(process.uptime()) }));
+    res.end(JSON.stringify({ ok: true, game: 'SHINOBI LEGENDS', rooms: rooms.size, accounts: Object.keys(meta._db().accounts).length, storage: meta.dbStatus(), uptime: Math.round(process.uptime()) }));
     return;
   }
   let filePath = url.pathname === '/' ? '/index.html' : url.pathname;
@@ -863,7 +863,7 @@ const server = http.createServer((req, res) => {
   if (!filePath.startsWith(PUBLIC_DIR)) { res.writeHead(403); res.end('Forbidden'); return; }
   fs.readFile(filePath, (err, data) => {
     if (err) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('غير موجود'); return; }
-    res.writeHead(200, { 'Content-Type': MIME[path.extname(filePath)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
+    const ext = path.extname(filePath); const cache = ext === '.webp' || ext === '.png' ? 'public, max-age=604800, immutable' : (ext === '.js' || ext === '.css') ? 'public, max-age=3600' : 'no-cache'; res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': cache });
     res.end(data);
   });
 });
@@ -878,6 +878,8 @@ wss.on('connection', ws => {
   ws.on('error', () => {});
 });
 if (require.main === module) {
-  server.listen(PORT, () => console.log(`🥷 SHINOBI LEGENDS listening on http://localhost:${PORT}`));
+  meta.initDb().then(mode => {
+    server.listen(PORT, () => console.log(`🥷 SHINOBI LEGENDS listening on http://localhost:${PORT} (storage: ${mode})`));
+  });
 }
 module.exports = { server, rooms, SKILLS, COMPANIONS, SOLO_MISSIONS, DIFFICULTIES, NPC_TEAM_ENEMIES };
