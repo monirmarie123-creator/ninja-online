@@ -494,6 +494,8 @@ async function main() {
       clientJs.includes('hunting') && clientJs.includes('sideRail') && clientJs.includes('SUPER EFFECTIVE'));
     check('redeem celebration + rarity frames',
       metaJs.includes('showRedeemCelebration') && metaJs.includes('Congratulations') && cssTxt.includes('rarity-mythic') && cssTxt.includes('data-arena'));
+    check('painted arena backgrounds exist + wired by mission', ['arena-temple.webp','arena-rocky.webp','arena-festival.webp'].every(f=>fsx.existsSync(path.join(pub,'assets',f))) && clientJs.includes('ARENA_ART') && clientJs.includes('arena-festival.webp'));
+    check('smaller reference-scale fighters + pose-fx variants', cssTxt.includes('clamp(66px,12.5vw,128px)') && cssTxt.includes('poseRun') && cssTxt.includes('poseHurt') && cssTxt.includes('poseKick') && clientJs.includes('pose-fx'));
     // live double-boss battle: 2 huge enemies, arena set
     const hunt = new Client('Hunt'); await hunt.connect();
     hunt.send({ type: 'create_room', mode: 'solo', stage: 6, missionId: 'hunt-duo', difficulty: 'easy', player: { name: 'Hunter', gender: 'male', element: 'water', color: '#4361ee', level: 8, team: ['kaito','yuna'] } });
