@@ -4,7 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>SHINOBI LEGENDS 🥷</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=20261220b">
+<link rel="preload" as="image" href="assets/opening-art.webp">
+<link rel="preload" as="image" href="assets/poses/hero-male-idle.webp">
+<link rel="preload" as="image" href="assets/poses/hero-female-idle.webp">
 </head>
 <body>
 <div id="rotateHint">📱 دوّر هاتفك للوضع الأفقي لتجربة أفضل</div>
@@ -254,8 +257,17 @@
   </section>
 </main>
 
+<div id="loadingOverlay" class="hidden" role="status" aria-live="polite">
+  <div class="loading-card">
+    <div class="loading-spinner">🥷</div>
+    <h2>SHINOBI LEGENDS</h2>
+    <p id="loadingStatus">🔌 جارٍ الاتصال بالخادم...</p>
+    <div id="loadingElapsed">0s</div>
+    <button id="loadingRetry" class="big primary hidden" type="button">🔁 إعادة المحاولة / Retry</button>
+  </div>
+</div>
 <div id="toast" class="hidden"></div>
-<script src="app.js"></script>
-<script src="meta.js"></script>
+<script src="app.js?v=20261220b"></script>
+<script src="meta.js?v=20261220b"></script>
 </body>
 </html>

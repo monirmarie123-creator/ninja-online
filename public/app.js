@@ -21,7 +21,7 @@ const ROLES = { attacker: ['مهاجم', 'Attacker'], support: ['داعم', 'Sup
 const ART = { female:'assets/hero-female.webp', male:'assets/hero-male.webp', boss:'assets/boss-zaroth.webp',
   kaito:'assets/companion-lightning.webp', hana:'assets/companion-fire.webp', saki:'assets/companion-shield.webp',
   yuna:'assets/companion-water.webp', goro:'assets/companion-earth.webp', ren:'assets/companion-wind.webp',
-  pet1:'assets/pet-1.webp', pet2:'assets/pet-2.webp', pet3:'assets/pet-3.webp', guard:'assets/enemy-guard.webp', commander:'assets/enemy-commander.webp', scout:'assets/enemy-scout.webp', wolf:'assets/monster-wolf.webp', captain:'assets/enemy-captain.webp', oni:'assets/monster-oni.webp' };
+  pet1:'assets/pet-1.webp', pet2:'assets/pet-2.webp', pet3:'assets/pet-3.webp', guard:'assets/enemy-guard.webp', commander:'assets/enemy-commander.webp', scout:'assets/enemy-scout.webp', wolf:'assets/monster-wolf.webp', captain:'assets/enemy-captain.webp', oni:'assets/monster-oni.webp', bandit:'assets/enemy-bandit.webp', thief:'assets/enemy-thief.webp', pirate:'assets/enemy-pirate.webp', assassin:'assets/enemy-assassin.webp', dragon:'assets/enemy-dragon.webp' };
 function artFor(f){ if(!f) return ART.scout;
   if(f.artKey && ART[f.artKey]) return ART[f.artKey];
   if(f.kind === 'dummy') return ART.dummy;
@@ -32,6 +32,11 @@ function artFor(f){ if(!f) return ART.scout;
   if(n.includes('Zaroth')) return ART.boss;
   const c=COMPANIONS.find(x=>x.id===f.id||x.nameEn===n);
   if(c && ART[c.id]) return ART[c.id];
+  if(/bandit/i.test(n)) return ART.bandit;
+  if(/thief/i.test(n)) return ART.thief;
+  if(/pirate/i.test(n)) return ART.pirate;
+  if(/assassin/i.test(n)) return ART.assassin;
+  if(/dragon/i.test(n)) return ART.dragon;
   if(/wolf/i.test(n)) return ART.wolf;
   if(/captain/i.test(n)) return ART.captain;
   if(/oni|brute/i.test(n)) return ART.oni;
@@ -39,7 +44,13 @@ function artFor(f){ if(!f) return ART.scout;
   if(/guard|warden/i.test(n)) return ART.guard;
   return ART.scout; }
 ART.dummy = 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 260"><ellipse cx="100" cy="246" rx="62" ry="10" fill="rgba(0,0,0,.35)"/><rect x="94" y="150" width="12" height="92" rx="5" fill="#6d4c2f"/><path d="M40 238 L100 196 L160 238" stroke="#6d4c2f" stroke-width="12" fill="none" stroke-linecap="round"/><rect x="22" y="86" width="156" height="17" rx="8" fill="#8d6e63" transform="rotate(-7 100 94)"/><ellipse cx="100" cy="128" rx="47" ry="58" fill="#e9c46a" stroke="#9c6644" stroke-width="5"/><path d="M58 104 Q100 122 142 104 M54 132 Q100 150 146 132 M62 160 Q100 176 138 160" stroke="#bc8a4a" stroke-width="5" fill="none"/><circle cx="100" cy="128" r="27" fill="#fff3d6" stroke="#c1121f" stroke-width="6"/><circle cx="100" cy="128" r="14" fill="#fff3d6" stroke="#c1121f" stroke-width="5"/><circle cx="100" cy="128" r="5" fill="#c1121f"/><circle cx="100" cy="52" r="31" fill="#f4d58d" stroke="#9c6644" stroke-width="5"/><path d="M72 42 Q100 24 128 42" stroke="#bc8a4a" stroke-width="6" fill="none"/><circle cx="88" cy="50" r="4" fill="#5b3a1e"/><circle cx="112" cy="50" r="4" fill="#5b3a1e"/><path d="M86 66 Q100 73 114 66" stroke="#5b3a1e" stroke-width="4" fill="none" stroke-linecap="round"/></svg>`);
-ART.teacher = ART.ren; ART.bandit = ART.scout; ART.thief = ART.captain; ART.pirate = ART.guard; ART.assassin = ART.commander; ART.dragon = ART.wolf; ART.wolf2 = ART.wolf;
+ART.teacher = ART.ren; ART.minion = ART.wolf; ART.elite = ART.captain; ART.wolf2 = ART.wolf;
+/* Original frame-pose sheets (idle/run/punch/kick/hurt/cast) for both heroes. */
+const POSES = { male:{idle:'assets/poses/hero-male-idle.webp',run:'assets/poses/hero-male-run.webp',punch:'assets/poses/hero-male-punch.webp',kick:'assets/poses/hero-male-kick.webp',hurt:'assets/poses/hero-male-hurt.webp',cast:'assets/poses/hero-male-cast.webp'}, female:{idle:'assets/poses/hero-female-idle.webp',run:'assets/poses/hero-female-run.webp',punch:'assets/poses/hero-female-punch.webp',kick:'assets/poses/hero-female-kick.webp',hurt:'assets/poses/hero-female-hurt.webp',cast:'assets/poses/hero-female-cast.webp'} };
+function poseFor(f,pose){ return f && f.isMain ? (POSES[f.gender==='female'?'female':'male'][pose]||null) : null; }
+const ANIM_STATES=['idle','run','punch','kick','hurt','cast','defend','dodge','charge','victory','defeat'];
+function setPose(el,f,pose){ if(!el) return; el.dataset.state=pose; ANIM_STATES.forEach(x=>el.classList.toggle('state-'+x,x===pose)); const img=el.querySelector('.fighter-img'); const src=poseFor(f,pose==='charge'||pose==='defend'?'cast':pose==='dodge'||pose==='victory'?'idle':pose); if(img&&src&&img.getAttribute('src')!==src) img.src=src; }
+function preloadArt(){ const urls=[...Object.values(POSES.male),...Object.values(POSES.female),'assets/cut/enemy-bandit.webp','assets/cut/enemy-thief.webp','assets/cut/enemy-pirate.webp','assets/cut/enemy-assassin.webp','assets/cut/enemy-dragon.webp','assets/arena-bg.webp']; urls.forEach(u=>{ const i=new Image(); i.src=u; }); }
 const CUT = {}; Object.keys(ART).forEach(k=>{ CUT[k]=ART[k].replace('assets/','assets/cut/'); });
 function cutFor(f){ const a=artFor(f); return a.replace('assets/','assets/cut/'); }
 const SEAL_NAMES = { tiger: ['نمر 🐯', 'Tiger'], dragon: ['تنين 🐉', 'Dragon'], snake: ['ثعبان 🐍', 'Snake'], bird: ['طائر 🐦', 'Bird'], ram: ['كبش 🐏', 'Ram'], horse: ['حصان 🐴', 'Horse'], monkey: ['قرد 🐵', 'Monkey'], rat: ['فأر 🐭', 'Rat'], ox: ['ثور 🐂', 'Ox'], boar: ['خنزير بري 🐗', 'Boar'] };
@@ -59,15 +70,17 @@ const SEAL_POSES = {
 };
 function sealHandSVG(angles, tilt, flip, skin, sleeve) {
   const fingers = angles.map((a, i) => {
-    const len = [52, 62, 58, 44][i];
-    return `<g transform="rotate(${a} 60 96)"><rect x="${42 + i * 13}" y="${96 - len}" width="11" height="${len}" rx="5.5" fill="${skin}" stroke="#7c4a21" stroke-width="2.4"/><circle cx="${47.5 + i * 13}" cy="${100 - len}" r="3" fill="#e8a87c"/></g>`;
+    const len = [52, 62, 58, 44][i], x = 42 + i * 13, cx = x + 5.5;
+    const seg = (y0, y1, w) => `<rect x="${cx - w / 2}" y="${y0}" width="${w}" height="${y1 - y0 + 4}" rx="${w / 2}" fill="${skin}" stroke="#7c4a21" stroke-width="2.2"/>`;
+    return `<g transform="rotate(${a} 60 96)">${seg(96 - len * .38, 100, 11.5)}${seg(96 - len * .72, 96 - len * .34, 10.5)}${seg(96 - len, 96 - len * .68, 9.5)}<ellipse cx="${cx}" cy="${99 - len}" rx="3.4" ry="4.6" fill="#ffe3c2" stroke="#c98a5e" stroke-width="1.2"/><path d="M${x + 1} ${96 - len * .38} h9 M${x + 1.5} ${96 - len * .72} h8" stroke="#b97a4a" stroke-width="1.6"/></g>`;
   }).join('');
   return `<g transform="translate(${flip ? 118 : 2} 6) scale(${flip ? -1 : 1} 1) rotate(${tilt} 60 100)">
     <path d="M28 128 L92 128 L84 164 L36 164 Z" fill="${sleeve}" stroke="#14213d" stroke-width="3"/>
     <rect x="34" y="82" width="54" height="52" rx="16" fill="${skin}" stroke="#7c4a21" stroke-width="2.6"/>
     ${fingers}
     <g transform="rotate(${flip ? 52 : -52} 88 112)"><rect x="82" y="66" width="12" height="48" rx="6" fill="${skin}" stroke="#7c4a21" stroke-width="2.4"/></g>
-    <path d="M44 104 Q60 114 78 104 M46 120 Q61 129 76 120" stroke="#c98a5e" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+    <path d="M42 100 Q60 112 80 100 M44 116 Q61 127 78 116 M50 88 Q58 104 52 124" stroke="#c98a5e" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+    <path d="M34 128 h50 M38 138 h42" stroke="#ffe9a8" stroke-width="3" stroke-linecap="round"/>
   </g>`;
 }
 function sealSVG(seal, small) {
@@ -534,15 +547,35 @@ const AudioFX = {
 let ws = null, myId = null, state = null;
 let selectedTarget = null, selectedAlly = null, subMenu = null;
 let lastEventSeq = 0, eventQueue = [], animating = false;
+let connectStartedAt = 0, loadingTimer = null;
+function setLoading(on, status) {
+  const ov = $('#loadingOverlay'); if (!ov) return;
+  ov.classList.toggle('hidden', !on);
+  if (status) $('#loadingStatus').textContent = status;
+  if (!on) { clearInterval(loadingTimer); loadingTimer = null; return; }
+  connectStartedAt = Date.now();
+  const retry = $('#loadingRetry'); if (retry) retry.classList.add('hidden');
+  clearInterval(loadingTimer);
+  loadingTimer = setInterval(() => {
+    const sec = Math.round((Date.now() - connectStartedAt) / 1000);
+    const el = $('#loadingElapsed'); if (el) el.textContent = sec + 's';
+    if (sec >= 4) $('#loadingStatus').textContent = lang === 'ar' ? '⏳ الخادم المجاني نائم ويستيقظ الآن — قد يستغرق حتى دقيقة. لا تغلق الصفحة.' : '⏳ The free server is waking up — this can take up to a minute. Keep this page open.';
+    if (sec >= 15 && retry) retry.classList.remove('hidden');
+  }, 500);
+}
 function connect() {
   return new Promise((resolve, reject) => {
     if (ws && ws.readyState === 1) return resolve();
+    setLoading(true, lang === 'ar' ? '🔌 جارٍ الاتصال بالخادم...' : '🔌 Connecting to server...');
     const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-    ws = new WebSocket(`${proto}://${location.host}`);
-    ws.onopen = () => resolve();
-    ws.onerror = () => reject(new Error(lang === 'ar' ? 'تعذّر الاتصال بالخادم' : 'Could not connect to server'));
-    ws.onmessage = ev => onMessage(JSON.parse(ev.data));
-    ws.onclose = () => { toast(lang === 'ar' ? '📴 انقطع الاتصال، جارٍ محاولة العودة...' : '📴 Disconnected, reconnecting...'); setTimeout(tryReconnect, 1500); };
+    const sock = new WebSocket(`${proto}://${location.host}`);
+    ws = sock;
+    let settled = false;
+    const fail = () => { if (settled) return; settled = true; setLoading(false); reject(new Error(lang === 'ar' ? 'تعذّر الاتصال بالخادم — جرّب مرة أخرى' : 'Could not connect to server — please retry')); };
+    sock.onopen = () => { if (settled) return; settled = true; setLoading(false); resolve(); };
+    sock.onerror = fail;
+    sock.onmessage = ev => onMessage(JSON.parse(ev.data));
+    sock.onclose = () => { if (!settled) return fail(); if (ws === sock) { toast(lang === 'ar' ? '📴 انقطع الاتصال، جارٍ محاولة العودة...' : '📴 Disconnected, reconnecting...'); setTimeout(tryReconnect, 1500); } };
   });
 }
 function send(obj) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); }
@@ -641,14 +674,15 @@ function fighterHTML(f, idx, total, isFoe) {
     : [[0, 30, .76], [10, 21, .86], [21, 13, 1], [30, 25, .82], [5, 38, .68], [24, 37, .68]];
   const sl = slots[Math.min(idx, slots.length - 1)];
   const pos = isFoe ? `right:${sl[0]}%` : `left:${sl[0]}%`;
-  return `<div class="fighter ${isFoe ? 'enemy' : ''} ${f.alive ? '' : 'dead'} ${state.turnFighterId === f.id ? 'active-turn' : ''}" data-fighter="${f.id}" style="${pos};bottom:${sl[1]}%;--fs:${(sl[2] * big).toFixed(2)};z-index:${10 + Math.round((16 - sl[1]))}">
+  const initState = f.alive ? 'idle' : 'defeat';
+  return `<div class="fighter ${isFoe ? 'enemy' : ''} ${f.alive ? '' : 'dead'} state-${initState} ${state.turnFighterId === f.id ? 'active-turn' : ''}" data-fighter="${f.id}" data-state="${initState}" style="${pos};bottom:${sl[1]}%;--fs:${(sl[2] * big).toFixed(2)};z-index:${10 + Math.round((16 - sl[1]))}">
     <div class="plate">
       <div class="fname">${escapeHtml(fName(f))}${f.id === myId ? ' (' + t('you') + ')' : ''}${f.defending ? ' 🛡️' : ''}${f.chargeBonus ? ' 💪' : ''}${statuses ? ' <span class="status-row">' + statuses + '</span>' : ''}</div>
       <div class="stat-row"><div class="bar hp ${hpPct <= 30 ? 'low' : ''}"><i style="width:${hpPct}%"></i></div><span class="stat-num">HP ${f.hp}/${f.maxHp}</span></div>
       <div class="stat-row chakra-row"><div class="bar chakra"><i style="width:${chPct}%"></i></div><span class="stat-num">CP ${f.chakra}/${f.maxChakra}</span></div>
     </div>
     <div class="aura" style="background:radial-gradient(circle, ${el.color}cc 0%, ${el.color}44 45%, transparent 70%)"></div>
-    <div class="art"><img class="fighter-img" src="${cutFor(f)}" alt="" draggable="false"></div>
+    <div class="art"><img class="fighter-img" src="${poseFor(f,'idle') || cutFor(f)}" alt="" draggable="false"></div>
     <div class="ground-shadow"></div>
     <div class="turn-ring"></div>
   </div>`;
@@ -703,6 +737,7 @@ function renderBattle() {
     const fa = $('#finishArt'); if (fa) fa.src = won ? CUT[profile.gender === 'female' ? 'female' : 'male'] : CUT.oni;
     $('#finishRewards').textContent = state.rewards ? `${t('rewards')}: ⭐ ${state.rewards.xp} ${t('xp')} • 🪙 ${state.rewards.gold} ${t('gold')}` : '';
     overlay.classList.remove('hidden');
+    document.querySelectorAll('.fighter').forEach(el => { const ff = state.fighters.find(x => x.id === el.dataset.fighter); const onWinSide = (state.mode === 'coop' || state.mode === 'solo' || state.mode === 'team') ? ff && ff.side === 'players' : ff && ff.id === state.winner; setPose(el, ff, ff && ff.alive && onWinSide && state.winner !== 'fled' ? 'victory' : 'defeat'); });
   } else overlay.classList.add('hidden');
 }
 
@@ -786,17 +821,75 @@ async function pumpEvents() {
   }
   animating = false;
 }
+/* Smooth interpolated movement: acceleration -> cruise -> deceleration, with
+   run pose, dust and motion ghosts. Never a teleport / single CSS jump. */
+async function moveFighter(el, f, dx, dy, duration, returning) {
+  if (!el) return;
+  setPose(el, f, 'run');
+  el.classList.add('moving'); el.classList.toggle('returning', !!returning);
+  const ghostTimer = setInterval(() => spawnGhost(el), 90);
+  const dustTimer = setInterval(() => spawnDust(el), 130);
+  const anim = el.animate([
+    { transform: 'translate(0px,0px) scale(1)', offset: 0 },
+    { transform: `translate(${dx * .14}px,${dy * .14 - 7}px) scale(1.03)`, offset: .18 },
+    { transform: `translate(${dx * .48}px,${dy * .48 - 3}px) scale(1.07)`, offset: .5 },
+    { transform: `translate(${dx * .84}px,${dy * .84 - 6}px) scale(1.1)`, offset: .82 },
+    { transform: `translate(${dx}px,${dy}px) scale(1.12)`, offset: 1 },
+  ], { duration, easing: 'cubic-bezier(.45,.02,.25,1)', fill: 'forwards' });
+  try { await anim.finished; } catch {}
+  clearInterval(ghostTimer); clearInterval(dustTimer);
+  el.classList.remove('moving', 'returning');
+  return anim;
+}
+function spawnGhost(el) {
+  const stage = $('#stage'), fx = $('#fxLayer'); if (!stage || !fx) return;
+  const img = el.querySelector('.fighter-img'); if (!img) return;
+  const r = img.getBoundingClientRect(), s = stage.getBoundingClientRect();
+  const g = document.createElement('img'); g.src = img.src; g.className = 'motion-ghost' + (el.classList.contains('enemy') ? ' flip' : '');
+  g.style.left = (r.left - s.left) + 'px'; g.style.top = (r.top - s.top) + 'px';
+  g.style.width = r.width + 'px'; g.style.height = r.height + 'px';
+  fx.appendChild(g); setTimeout(() => g.remove(), 340);
+}
+function spawnDust(el) {
+  const stage = $('#stage'), fx = $('#fxLayer'); if (!stage || !fx) return;
+  const r = el.getBoundingClientRect(), s = stage.getBoundingClientRect();
+  for (let i = 0; i < 3; i++) {
+    const d = document.createElement('div'); d.className = 'dust-puff';
+    d.style.left = (r.left - s.left + r.width * (0.3 + Math.random() * 0.4)) + 'px';
+    d.style.top = (r.bottom - s.top - 8) + 'px';
+    fx.appendChild(d); setTimeout(() => d.remove(), 520);
+  }
+}
+function spawnShield(el, color) {
+  const stage = $('#stage'), fx = $('#fxLayer'); if (!stage || !fx || !el) return;
+  const r = el.getBoundingClientRect(), s = stage.getBoundingClientRect();
+  const d = document.createElement('div'); d.className = 'shield-ring';
+  d.style.borderColor = color || '#7ee8fa'; d.style.boxShadow = `0 0 26px ${color || '#7ee8fa'}, inset 0 0 22px ${color || '#7ee8fa'}`;
+  d.style.left = (r.left - s.left + r.width / 2) + 'px'; d.style.top = (r.top - s.top + r.height / 2) + 'px';
+  d.style.width = d.style.height = Math.max(r.width, r.height * .82) + 'px';
+  fx.appendChild(d); setTimeout(() => d.remove(), 720);
+}
+function spawnGenjutsu(el) {
+  const stage = $('#stage'), fx = $('#fxLayer'); if (!stage || !fx || !el) return;
+  const r = el.getBoundingClientRect(), s = stage.getBoundingClientRect();
+  const v = document.createElement('div'); v.className = 'genjutsu-vortex'; v.textContent = '👁️';
+  v.style.left = (r.left - s.left + r.width / 2) + 'px'; v.style.top = (r.top - s.top + r.height * .36) + 'px';
+  fx.appendChild(v); setTimeout(() => v.remove(), 1250);
+  stage.classList.add('genjutsu-distort'); setTimeout(() => stage.classList.remove('genjutsu-distort'), 1250);
+  for (let i = 0; i < 22; i++) setTimeout(() => spawnParticles(el, 2), i * 45);
+}
 async function animateEvent(ev) {
   if (!ev || !state || state.phase === 'lobby') return;
   const actor = fighterEl(ev.actorId);
   const target = fighterEl(ev.targetId);
   const stage = $('#stage'), fx = $('#fxLayer');
+  const actorF = state.fighters.find(x => x.id === ev.actorId);
+  const targetF = state.fighters.find(x => x.id === ev.targetId);
 
   if (ev.seals && ev.seals.length && actor) {
-    actor.classList.add('sealing');
+    actor.classList.add('sealing'); setPose(actor, actorF, 'cast');
     const ov = $('#sealOverlay'), big = $('#sealBig'), nm = $('#sealName'), seq = $('#sealSeq'), img = $('#sealActorImg');
-    const actorF = state.fighters.find(x => x.id === ev.actorId);
-    if (img) img.src = cutFor(actorF);
+    if (img) img.src = poseFor(actorF, 'cast') || cutFor(actorF);
     if (seq) seq.innerHTML = ev.seals.map(x => `<span class="seal-chip">${sealSVG(x, true)}<span>${SEAL_NAMES[x] ? SEAL_NAMES[x][lang === 'ar' ? 0 : 1] : x}</span></span>`).join('');
     if (ov) ov.classList.remove('hidden');
     const chips = seq ? seq.querySelectorAll('.seal-chip') : [];
@@ -806,12 +899,14 @@ async function animateEvent(ev) {
       if (nm) nm.textContent = SEAL_NAMES[seal] ? SEAL_NAMES[seal][lang === 'ar' ? 0 : 1] : seal;
       if (chips[i]) chips[i].classList.add('lit');
       AudioFX.sfx('seal');
-      spawnParticles(actor, 8);
-      await sleep(240);
+      spawnParticles(actor, 7 + i * 3); /* chakra gathering grows per seal */
+      await sleep(300);
     }
     if (big) big.innerHTML = `<span class="seal-release">${(ELEMENTS[ev.element] || ELEMENTS.fire).icon}</span>`;
+    if (nm) nm.textContent = lang === 'ar' ? 'إطلاق!' : 'Release!';
+    spawnBurst(actor, ev.element, 16);
     AudioFX.sfx('launch', ev.element);
-    await sleep(200);
+    await sleep(240);
     if (ov) ov.classList.add('hidden');
     actor.classList.remove('sealing');
   }
@@ -819,59 +914,103 @@ async function animateEvent(ev) {
     const banner = $('#skillBanner');
     banner.textContent = `${ev.icon || ''} ${lang === 'ar' ? ev.skillName : (ev.skillNameEn || ev.skillName)}`;
     banner.classList.remove('hidden');
+    banner.classList.toggle('ultimate-banner', ev.kind === 'ultimate' || ev.kind === 'combined');
     AudioFX.sfx(ev.kind === 'ultimate' || ev.kind === 'combined' ? 'ultimate' : 'skill');
     setTimeout(() => banner.classList.add('hidden'), 1500);
   }
   if (['attack', 'skill', 'ultimate', 'combined', 'pet-attack', 'pet-heal'].includes(ev.kind) && actor && target) {
+    const isGen = ev.category === 'genjutsu';
     const isTai = ev.category === 'taijutsu' || ev.kind === 'attack' || ev.kind === 'pet-attack';
-    const isNin = !isTai && (ev.category === 'ninjutsu' || ev.category === 'genjutsu' || ev.kind === 'ultimate' || ev.kind === 'combined' || ev.kind === 'skill');
+    const isNin = !isTai && !isGen && (ev.category === 'ninjutsu' || ev.kind === 'ultimate' || ev.kind === 'combined' || ev.kind === 'skill');
+    const cinematic = ev.kind === 'ultimate' || ev.kind === 'combined';
+    if (cinematic) { stage.classList.add('cinematic'); setPose(actor, actorF, 'cast'); actor.classList.add('charging'); spawnParticles(actor, 26); await sleep(420); actor.classList.remove('charging'); }
     if (ev.kind === 'combined' && ev.teamIds) ev.teamIds.forEach(id => { const el = fighterEl(id); if (el) { el.classList.add('charging'); setTimeout(() => el.classList.remove('charging'), 900); } });
     const ar0 = actor.getBoundingClientRect(), tr0 = target.getBoundingClientRect(), sr0 = stage.getBoundingClientRect();
     const dx = (tr0.left + tr0.width / 2) - (ar0.left + ar0.width / 2);
     const dy = (tr0.top + tr0.height / 2) - (ar0.top + ar0.height / 2);
     const dir = dx >= 0 ? 1 : -1;
-    const impact = async (bigHit) => {
-      spawnBurst(target, ev.element, bigHit ? 32 : 18);
-      if (!ev.dodged) {
-        target.classList.remove('knockback'); void target.offsetWidth;
-        target.style.setProperty('--kb', (dir * (bigHit ? 34 : 20)) + 'px');
-        target.classList.add('hurt', 'knockback'); stage.classList.add('shake');
+    const blocked = !!(targetF && targetF.defending && !ev.dodged && ev.kind !== 'pet-heal');
+    const feedback = () => {
+      if (ev.kind === 'pet-heal') return spawnNumber(target, '+' + ev.amount, 'heal');
+      if (ev.dodged) return spawnNumber(target, (lang === 'ar' ? 'تفادى! MISS' : 'MISS — Dodged!'), 'dodge');
+      spawnNumber(target, '-' + ev.amount + (ev.crit ? ' ' + t('crit') : '') + (blocked ? (lang === 'ar' ? ' 🛡️ صدّ' : ' 🛡️ BLOCKED') : ''), ev.crit ? 'crit' : blocked ? 'blocked' : '');
+    };
+    const reactTarget = async (bigHit) => {
+      if (ev.dodged) {
+        setPose(target, targetF, 'dodge'); target.classList.add('dodge-hop');
+        AudioFX.sfx('whoosh'); await sleep(460);
+        target.classList.remove('dodge-hop'); setPose(target, targetF, targetF && targetF.alive ? 'idle' : 'defeat');
+        return;
       }
-      await sleep(bigHit ? 420 : 300);
+      if (blocked) spawnShield(target, '#7ee8fa');
+      setPose(target, targetF, 'hurt');
+      target.classList.remove('knockback'); void target.offsetWidth;
+      target.style.setProperty('--kb', (dir * (bigHit ? 38 : 22)) + 'px');
+      target.classList.add('hurt', 'knockback');
+      if (bigHit || ev.crit) stage.classList.add('shake');
+      await sleep(bigHit ? 440 : 320);
       target.classList.remove('hurt', 'knockback'); stage.classList.remove('shake');
+      setPose(target, targetF, targetF && targetF.alive ? 'idle' : 'defeat');
     };
     if (isTai) {
-      // Taijutsu: run in, visible punch/kick combo with limb strikes, knockback, run back.
-      actor.style.zIndex = '12';
-      actor.classList.add('tai-running');
+      actor.style.zIndex = '14';
       AudioFX.sfx('whoosh');
-      actor.style.transform = `translate(${dx - dir * Math.min(74, Math.abs(dx) * 0.32)}px, ${dy * 0.82}px) scale(1.12)`;
-      await sleep(400);
-      actor.classList.remove('tai-running');
+      const runDx = dx - dir * Math.min(82, Math.abs(dx) * 0.34), runDy = dy * 0.82;
+      const out = await moveFighter(actor, actorF, runDx, runDy, 640, false);
       const strikes = ev.kind === 'pet-attack' ? ['🐾', '🐾'] : ['👊', '🦵', '👊'];
+      const poseSeq = ['punch', 'kick', 'punch'];
       for (let i = 0; i < strikes.length; i++) {
+        setPose(actor, actorF, poseSeq[i] || 'punch');
         actor.classList.remove('tai-strike'); void actor.offsetWidth;
-        actor.style.setProperty('--strike-x', (dir * (i === 1 ? 20 : 14)) + 'px');
+        actor.style.setProperty('--strike-x', (dir * (i === 1 ? 22 : 15)) + 'px');
         actor.classList.add('tai-strike');
         spawnStrike(target, strikes[i], dir, i);
         AudioFX.sfx(i === 1 ? 'kick' : 'punch');
-        if (!ev.dodged) { target.classList.remove('knockback'); void target.offsetWidth; target.style.setProperty('--kb', (dir * (14 + i * 8)) + 'px'); target.classList.add('hurt', 'knockback'); }
-        spawnBurst(target, ev.element, 9);
-        await sleep(215);
+        if (!ev.dodged) {
+          if (blocked && i === 0) spawnShield(target, '#7ee8fa');
+          setPose(target, targetF, 'hurt');
+          target.classList.remove('knockback'); void target.offsetWidth;
+          target.style.setProperty('--kb', (dir * (15 + i * 9)) + 'px');
+          target.classList.add('hurt', 'knockback');
+        }
+        spawnBurst(target, ev.element, ev.crit ? 16 : 9);
+        await sleep(230);
         target.classList.remove('hurt', 'knockback');
       }
       actor.classList.remove('tai-strike');
-      if (ev.dodged) { target.classList.add('dodge-hop'); setTimeout(() => target.classList.remove('dodge-hop'), 450); }
-      spawnNumber(target, ev.dodged ? t('dodge') : '-' + ev.amount + (ev.crit ? ' ' + t('crit') : ''), ev.dodged ? 'dodge' : ev.crit ? 'crit' : '');
-      await sleep(300);
+      if (ev.dodged) await reactTarget(false);
+      else setPose(target, targetF, targetF && targetF.alive ? 'idle' : 'defeat');
+      feedback();
+      await sleep(280);
+      /* run back home with facing flipped, easing out then settling */
+      const back = el => el.animate([
+        { transform: `translate(${runDx}px,${runDy}px) scale(1.12)`, offset: 0 },
+        { transform: `translate(${runDx * .55}px,${runDy * .55 - 6}px) scale(1.06)`, offset: .45 },
+        { transform: 'translate(0px,0px) scale(1)', offset: 1 },
+      ], { duration: 580, easing: 'cubic-bezier(.45,.02,.25,1)', fill: 'forwards' });
+      setPose(actor, actorF, 'run'); actor.classList.add('moving', 'returning');
+      const ghostTimer = setInterval(() => spawnGhost(actor), 90);
+      try { await back(actor).finished; } catch {}
+      clearInterval(ghostTimer);
+      actor.classList.remove('moving', 'returning');
+      actor.getAnimations().forEach(a => a.cancel());
       actor.style.transform = ''; actor.style.zIndex = '';
-      await sleep(340);
+      setPose(actor, actorF, 'idle');
+    } else if (isGen) {
+      setPose(actor, actorF, 'cast'); actor.classList.add('casting');
+      AudioFX.sfx('skill');
+      spawnGenjutsu(target);
+      await sleep(950);
+      actor.classList.remove('casting'); setPose(actor, actorF, 'idle');
+      spawnBurst(target, 'wind', 14);
+      await reactTarget(false);
+      feedback();
+      await sleep(240);
     } else if (isNin || ev.kind === 'pet-heal') {
-      // Ninjutsu: caster stays, elemental projectile flies across the arena and explodes.
-      actor.classList.add('casting');
+      setPose(actor, actorF, 'cast'); actor.classList.add('casting');
       const el = ELEMENTS[ev.element] || ELEMENTS.fire;
       const glyph = ev.kind === 'pet-heal' ? '💚' : (ev.icon || el.icon);
-      const shots = (ev.kind === 'ultimate' || ev.kind === 'combined') ? 3 : 1;
+      const shots = cinematic ? 3 : 1;
       AudioFX.sfx('launch', ev.element);
       const flights = [];
       for (let i = 0; i < shots; i++) {
@@ -886,38 +1025,45 @@ async function animateEvent(ev) {
         proj.style.left = sx + 'px'; proj.style.top = sy + 'px';
         fx.appendChild(proj);
         const arc = Math.min(120, Math.abs(tx - sx) * 0.28) + i * 22;
-        const trail = setInterval(() => spawnTrail(proj, el.color), 36);
+        const trail = setInterval(() => spawnTrail(proj, el.color), 32);
         const anim = proj.animate([
-          { transform: 'translate(-50%,-50%) scale(.55) rotate(0deg)', offset: 0 },
-          { transform: `translate(calc(-50% + ${(tx - sx) * 0.5}px), calc(-50% + ${(ty - sy) * 0.5 - arc}px)) scale(1.15) rotate(${dir * 260}deg)`, offset: 0.52 },
-          { transform: `translate(calc(-50% + ${tx - sx}px), calc(-50% + ${ty - sy}px)) scale(1.45) rotate(${dir * 540}deg)`, offset: 1 },
-        ], { duration: 620, delay: i * 130, easing: 'cubic-bezier(.3,.65,.4,1)', fill: 'forwards' });
+          { transform: 'translate(-50%,-50%) scale(.5) rotate(0deg)', offset: 0 },
+          { transform: `translate(calc(-50% + ${(tx - sx) * 0.5}px), calc(-50% + ${(ty - sy) * 0.5 - arc}px)) scale(1.2) rotate(${dir * 300}deg)`, offset: 0.52 },
+          { transform: `translate(calc(-50% + ${tx - sx}px), calc(-50% + ${ty - sy}px)) scale(1.55) rotate(${dir * 600}deg)`, offset: 1 },
+        ], { duration: 660, delay: i * 140, easing: 'cubic-bezier(.3,.65,.4,1)', fill: 'forwards' });
         flights.push(anim.finished.catch(() => {}).then(() => { clearInterval(trail); proj.remove(); }));
       }
       await Promise.all(flights);
-      actor.classList.remove('casting');
+      actor.classList.remove('casting'); setPose(actor, actorF, 'idle');
       AudioFX.sfx(ev.kind === 'pet-heal' ? 'heal' : 'explode');
-      await impact(shots > 1);
-      spawnNumber(target, ev.kind === 'pet-heal' ? '+' + ev.amount : ev.dodged ? t('dodge') : '-' + ev.amount + (ev.crit ? ' ' + t('crit') : ''), ev.kind === 'pet-heal' ? 'heal' : ev.dodged ? 'dodge' : ev.crit ? 'crit' : '');
+      spawnBurst(target, ev.element, cinematic ? 42 : ev.crit ? 30 : 20);
+      if (cinematic) { const fl = document.createElement('div'); fl.className = 'impact-flash'; fx.appendChild(fl); setTimeout(() => fl.remove(), 420); }
+      await reactTarget(cinematic);
+      feedback();
       await sleep(260);
     }
+    if (cinematic) stage.classList.remove('cinematic');
   }
   if (ev.kind === 'charge' && actor) {
-    actor.classList.add('charging');
+    setPose(actor, actorF, 'charge'); actor.classList.add('charging');
     AudioFX.sfx('charge');
-    spawnParticles(actor, 16);
-    spawnNumber(actor, '+' + ev.amount + ' 🔵', 'heal');
-    await sleep(950);
-    actor.classList.remove('charging');
+    for (let i = 0; i < 4; i++) { spawnParticles(actor, 10); await sleep(210); }
+    spawnNumber(actor, '+' + ev.amount + ' 🔵 CP', 'heal');
+    const fill = $('#activeChakraFill');
+    if (fill && actorF) { fill.style.transition = 'width .7s ease-out'; fill.style.width = Math.round(100 * actorF.chakra / actorF.maxChakra) + '%'; }
+    await sleep(320);
+    actor.classList.remove('charging'); setPose(actor, actorF, 'idle');
   }
   if ((ev.kind === 'potion' || ev.kind === 'support') && target) {
     AudioFX.sfx(ev.kind === 'support' ? 'heal' : 'potion');
+    spawnParticles(target, 12);
+    if (ev.mode === 'shield') spawnShield(target, '#8affd1');
     if (ev.amount) spawnNumber(target, '+' + ev.amount + ' ❤️', 'heal');
-    await sleep(420);
+    await sleep(460);
   }
-  if (ev.kind === 'dot' && target) { spawnNumber(target, '-' + ev.amount, ''); await sleep(300); }
-  if (ev.kind === 'defend') { AudioFX.sfx('defend'); await sleep(220); }
-  if (ev.kind === 'stun' && actor) { spawnNumber(actor, '💫', 'dodge'); await sleep(380); }
+  if (ev.kind === 'dot' && target) { setPose(target, targetF, 'hurt'); spawnNumber(target, '-' + ev.amount, ''); await sleep(340); setPose(target, targetF, targetF && targetF.alive ? 'idle' : 'defeat'); }
+  if (ev.kind === 'defend' && actor) { setPose(actor, actorF, 'defend'); spawnShield(actor, '#7ee8fa'); AudioFX.sfx('defend'); await sleep(520); setPose(actor, actorF, 'idle'); }
+  if (ev.kind === 'stun' && actor) { spawnNumber(actor, '💫 STUN', 'dodge'); await sleep(420); }
 }
 function spawnStrike(el, glyph, dir, idx) {
   const stage = $('#stage'), fx = $('#fxLayer');
@@ -1385,6 +1531,8 @@ function applyProgressionLocks() {
 }
 
 function init() {
+  preloadArt();
+  const lr = $('#loadingRetry'); if (lr) lr.onclick = () => { try { if (ws) ws.close(); } catch {} ws = null; setLoading(false); toast(lang === 'ar' ? 'جرّب الضغط على العب مرة أخرى' : 'Tap Play to try again'); };
   applyLang();
   AudioFX.applyVolumes();
   const rc = $('#rotateContinue'); if (rc) rc.onclick = () => { sessionStorage.setItem('shinobi-portrait-ok','1'); $('#rotateOverlay').classList.add('hidden'); };
