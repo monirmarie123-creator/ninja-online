@@ -21,8 +21,9 @@ const ROLES = { attacker: ['مهاجم', 'Attacker'], support: ['داعم', 'Sup
 const ART = { female:'assets/hero-female.webp', male:'assets/hero-male.webp', boss:'assets/boss-zaroth.webp',
   kaito:'assets/companion-lightning.webp', hana:'assets/companion-fire.webp', saki:'assets/companion-shield.webp',
   yuna:'assets/companion-water.webp', goro:'assets/companion-earth.webp', ren:'assets/companion-wind.webp',
-  guard:'assets/enemy-guard.webp', commander:'assets/enemy-commander.webp', scout:'assets/enemy-scout.webp', wolf:'assets/monster-wolf.webp', captain:'assets/enemy-captain.webp', oni:'assets/monster-oni.webp' };
+  pet1:'assets/pet-1.webp', pet2:'assets/pet-2.webp', pet3:'assets/pet-3.webp', guard:'assets/enemy-guard.webp', commander:'assets/enemy-commander.webp', scout:'assets/enemy-scout.webp', wolf:'assets/monster-wolf.webp', captain:'assets/enemy-captain.webp', oni:'assets/monster-oni.webp' };
 function artFor(f){ if(!f) return ART.scout;
+  if(f.isPet) return ART['pet' + (f.petStage || 1)];
   if(f.isMain) return ART[f.gender==='female'?'female':'male'];
   const n=(f.nameEn||'');
   if(n.includes('Zaroth')) return ART.boss;
@@ -42,6 +43,34 @@ const FALLBACK_SKILLS = {
   fire: { ninjutsu: [{ id: 'fire1', name: 'كرة اللهب', nameEn: 'Flame Orb', icon: '🔥', level: 1, cost: 12 }], taijutsu: { name: 'قبضة اللهب', nameEn: 'Flame Fist', icon: '👊', level: 1, cost: 6 }, genjutsu: { name: 'وهم الجمر', nameEn: 'Ember Illusion', icon: '👁️', level: 2, cost: 14 }, ultimate: { name: 'قلب البركان', nameEn: 'Volcano Heart', icon: '🌋', level: 4, cost: 45 } },
 };
 
+const SOLO_MISSIONS = [
+  { stage:1,id:'scout',name:'كشاف الظلال',nameEn:'Shadow Scout',icon:'🥷',art:'scout',level:1,xp:45,gold:60 },
+  { stage:2,id:'wolf',name:'ذئب الظلال',nameEn:'Shadow Wolf',icon:'🐺',art:'wolf',level:2,xp:60,gold:80 },
+  { stage:3,id:'guard',name:'حارس الظلال',nameEn:'Shadow Guard',icon:'🛡️',art:'guard',level:3,xp:80,gold:105 },
+  { stage:4,id:'captain',name:'قائد الظلال',nameEn:'Shadow Captain',icon:'🗡️',art:'captain',level:4,xp:105,gold:140 },
+  { stage:5,id:'oni',name:'أوني الظلال',nameEn:'Shadow Oni',icon:'👹',art:'oni',level:5,xp:135,gold:180 },
+  { stage:6,id:'zaroth',name:'ملك الظلال زاروث',nameEn:'Zaroth, Shadow King',icon:'👑',art:'boss',level:6,xp:180,gold:250 },
+];
+const LOADOUT_SKILLS = {
+  fire:[['fire1','كرة اللهب','Flame Orb','🔥',1,12],['fire2','تنين النار','Fire Dragon','🐉',3,22],['fire3','انفجار الشمس','Sun Burst','☀️',6,36]],
+  water:[['water1','موجة الماء','Water Wave','🌊',1,12],['water2','دوامة الأعماق','Deep Vortex','🌀',3,22],['water3','تسونامي القمر','Moon Tsunami','🌙',6,36]],
+  lightning:[['lightning1','صاعقة البرق','Lightning Bolt','⚡',1,12],['lightning2','عاصفة الرعد','Thunder Storm','⛈️',3,22],['lightning3','حكم السماء','Sky Judgment','🌩️',6,36]],
+  earth:[['earth1','أشواك الصخر','Rock Spikes','🪨',1,12],['earth2','زلزال الأرض','Earthquake','🌋',3,22],['earth3','قبضة الجبل','Mountain Fist','⛰️',6,36]],
+  wind:[['wind1','شفرة الريح','Wind Blade','🌪️',1,12],['wind2','إعصار السماء','Sky Cyclone','🍃',3,22],['wind3','رقصة العاصفة','Storm Dance','💨',6,36]],
+};
+
+const petLevelOf = xp => Math.min(20, 1 + Math.floor(Math.sqrt((xp || 0) / 60)));
+const petStageOf = level => level >= 10 ? 3 : level >= 5 ? 2 : 1;
+const progressionUnlocked = () => !!profile.tutorialDone || profile.level >= 3 || profile.wins > 0 || profile.storyCompleted.length > 0 || (profile.soloStage || 1) > 1;
+const STORY_CHAPTERS = [
+ { n:1, mission:'scout', title:'الفصل 1: ظل فوق الأسوار', titleEn:'Chapter 1: Shadow over the Walls', npc:'الحكيم رينجي', npcEn:'Elder Renji', art:'ren', enemyArt:'scout', intro:[['الحكيم رينجي','Elder Renji','ren','اختفت فوانيس ضوء القمر من الأسوار، ووجدنا آثار أقدام غريبة عند البوابة.','The moonlight lanterns vanished from the walls, and strange tracks appeared at the gate.'],['أنت','You','hero','سأتعقب الأثر وحدي. لا أريد أن يخاطر أحد من القرية.','I will follow the trail alone. I will not risk anyone from the village.'],['كشاف الظلال','Shadow Scout','scout','عد إلى بيتك يا نينجا القرية... فالظلال بدأت تستيقظ.','Go home, village ninja... the shadows are waking.']], outro:'هرب الكشاف لكنه ترك ختمًا أسود يحمل علامة ذئب. بدأت خيوط المؤامرة تظهر.' },
+ { n:2, mission:'wolf', title:'الفصل 2: ذئب غابة البامبو', titleEn:'Chapter 2: Wolf of the Bamboo Forest', npc:'هانا صيادة القرية', npcEn:'Hana the Hunter', art:'hana', enemyArt:'wolf', intro:[['هانا','Hana','hana','الذئب لا يهاجم عشوائيًا؛ إنه يحرس طريقًا سريًا نحو الجبل.','The wolf is not attacking at random; it guards a secret path to the mountain.'],['أنت','You','hero','إذن سأفتح الطريق بنفسي، وأعرف من أرسله.','Then I will open the path myself and learn who sent it.'],['ذئب الظلال','Shadow Wolf','wolf','عواء الذئب يهز البامبو، وعيناه تلمعان بختم أسود.','The wolf howls through the bamboo, its eyes marked by a black seal.']], outro:'تحرر الذئب من الختم لحظة ثم اختفى. على الطوق وجدتَ اسم «عشيرة الظلال».' },
+ { n:3, mission:'guard', title:'الفصل 3: حارس البوابة القديمة', titleEn:'Chapter 3: Guardian of the Old Gate', npc:'ساكي حارسة المكتبة', npcEn:'Saki, Library Keeper', art:'saki', enemyArt:'guard', intro:[['ساكي','Saki','saki','البوابة القديمة تحمي قلب القمر، مصدر نور القرية منذ مئة عام.','The old gate protects the Moon Heart, our village light for a hundred years.'],['أنت','You','hero','لن أسمح لهم بسرقته. افتحي لي سجل الحراس.','I will not let them steal it. Open the guardian records for me.'],['حارس الظلال','Shadow Guard','guard','قلب القمر سيطفئ نوركم ويوقظ ملكنا.','The Moon Heart will extinguish your light and wake our king.']], outro:'سقط الحارس، لكن البوابة كانت مفتوحة من الداخل. الخائن يعرف القرية جيدًا.' },
+ { n:4, mission:'captain', title:'الفصل 4: قائدة العاصفة السوداء', titleEn:'Chapter 4: Captain of the Black Storm', npc:'كايتو قائد الدورية', npcEn:'Kaito, Patrol Leader', art:'kaito', enemyArt:'captain', intro:[['كايتو','Kaito','kaito','رصدنا قائدة الظلال قرب السوق. إنها تجمع شظايا قلب القمر.','We spotted the shadow captain near the market. She is gathering Moon Heart shards.'],['أنت','You','hero','سأواجهها وحدي حتى لا تتحول السوق إلى ساحة حرب.','I will face her alone so the market does not become a battlefield.'],['قائدة الظلال','Shadow Captain','captain','شجاعتك جميلة... لكن زاروث لا يرحم الشجعان.','Your courage is admirable... but Zaroth shows no mercy.']], outro:'قبل سقوطها همست القائدة: «الملك نائم تحت العرش الحجري». صار الطريق واضحًا.' },
+ { n:5, mission:'oni', title:'الفصل 5: أوني العرش الحجري', titleEn:'Chapter 5: Oni of the Stone Throne', npc:'يونا المعالجة', npcEn:'Yuna the Healer', art:'yuna', enemyArt:'oni', intro:[['يونا','Yuna','yuna','خذ هذه الجرعة. الأوني يحرس مدخل العرش، وضرباته تهز الأرض.','Take this potion. The oni guards the throne entrance, and its blows shake the earth.'],['أنت','You','hero','سأعود بقلب القمر، مهما كان حجم الحارس.','I will return with the Moon Heart, whatever guards it.'],['أوني الظلال','Shadow Oni','oni','لا أحد يعبر إلى الملك النائم!','No one passes to the sleeping king!']], outro:'انكسر باب العرش. من الظلام جاء صوت زاروث: «أخيرًا... نينجا ضوء القمر».' },
+ { n:6, mission:'zaroth', title:'الفصل 6: ملك الظلال زاروث', titleEn:'Chapter 6: Zaroth, Shadow King', npc:'الحكيم رينجي', npcEn:'Elder Renji', art:'ren', enemyArt:'boss', intro:[['الحكيم رينجي','Elder Renji','ren','زاروث كان حارس القرية قبل أن يبتلعه ختم الظلام. أنقذ قلبه إن استطعت.','Zaroth once guarded the village before the shadow seal consumed him. Save his heart if you can.'],['أنت','You','hero','لن أقاتل للانتقام... بل ليعيد النور إلى الجميع، حتى زاروث.','I fight not for revenge... but to return light to everyone, even Zaroth.'],['زاروث','Zaroth','boss','تعال يا أسطورة الشينوبي الصغيرة، ودع الظلام يختبر نورك!','Come, little shinobi legend, and let darkness test your light!']], outro:'تحطم ختم الظلام وعاد قلب القمر إلى القرية. صار اسمك أسطورة جديدة في قرية ضوء القمر.' },
+];
+
 // ---------- i18n ----------
 let lang = localStorage.getItem('shinobi-lang') || 'ar';
 const T = {
@@ -49,7 +78,7 @@ const T = {
   mute: ['كتم الصوت', 'Mute'], close: ['إغلاق', 'Close'], village: ['قرية ضوء القمر 🌙', 'Moonlight Village 🌙'],
   homeSub: ['اصنع النينجا الخاص بك، اختر رفيقين لفريقك، ثم تحدَّ صديقك أو قاتلا معًا!', 'Create your ninja, pick 2 companions, then challenge a friend or fight together!'],
   ninjaName: ['اسم النينجا', 'Ninja name'], gender: ['الجنس', 'Gender'], male: ['ذكر', 'Male'], female: ['أنثى', 'Female'],
-  element: ['العنصر', 'Element'], outfit: ['لون الزي', 'Outfit color'], teamTitle: ['👥 فريقك: اختر رفيقين', '👥 Your team: pick 2 companions'],
+  element: ['العنصر', 'Element'], outfit: ['لون الزي', 'Outfit color'], teamTitle: ['👥 فريق الأونلاين/الأرينا: اختر رفيقين (اختياري في الفردي)', '👥 Online/arena team: pick 2 companions (optional in solo)'],
   createArena: ['⚔️ إنشاء غرفة أرينا (فريق ضد فريق)', '⚔️ Create arena room (team vs team)'],
   createCoop: ['🤝 إنشاء مهمة مشتركة (مع صديق)', '🤝 Create co-op mission (with a friend)'],
   join: ['🚪 انضم برمز', '🚪 Join by code'], skillTree: ['🌳 شجرة المهارات', '🌳 Skill tree'],
@@ -62,7 +91,7 @@ const T = {
   waitingTurn: ['⏳ دور', '⏳ Turn:'], battleOver: ['🏁 انتهت المعركة', '🏁 Battle over'], round: ['جولة', 'Round'],
   attack: ['هجوم', 'Attack'], chakra: ['شاكرا', 'Chakra'], ninjutsu: ['نينجتسو', 'Ninjutsu'], taijutsu: ['تايجتسو', 'Taijutsu'],
   genjutsu: ['غينجتسو', 'Genjutsu'], defend: ['دفاع', 'Defend'], items: ['أدوات', 'Items'], ultimate: ['ألتميت', 'Ultimate'],
-  combined: ['مشترك', 'Combined'], support: ['دعم', 'Support'], heal: ['علاج', 'Heal'], shield: ['درع', 'Shield'], summon: ['استدعاء', 'Summon'],
+  combined: ['مشترك', 'Combined'], support: ['دعم', 'Support'], run: ['هروب', 'Run'], skip: ['تخطي', 'Skip'], charge: ['شحن', 'Charge'], heal: ['علاج', 'Heal'], shield: ['درع', 'Shield'], summon: ['استدعاء', 'Summon'],
   victory: ['🏆 انتصار!', '🏆 Victory!'], defeat: ['💀 هزيمة... حاول مجددًا', '💀 Defeat... try again'],
   rewards: ['المكافآت', 'Rewards'], xp: ['خبرة', 'XP'], gold: ['ذهب', 'gold'],
   arenaRoom: ['⚔️ أرينا التحدي — فريق ضد فريق', '⚔️ Arena — team vs team'], coopRoom: ['🤝 مهمة مشتركة ضد ملك الظلال', '🤝 Co-op mission vs the Shadow King'],
@@ -78,16 +107,16 @@ const T = {
   how2t: ['2) ادعُ صديقك', '2) Invite a friend'], how2: ['أنشئ غرفة أرينا أو مهمة مشتركة وشارك الرابط أو الرمز.', 'Create an arena or co-op room and share the link or code.'],
   how3t: ['3) قاتل بالمهارات', '3) Fight with skills'], how3: ['أختام يد، شحن شاكرا بهالة، ألتميت وهجوم مشترك!', 'Hand seals, chakra aura charge, ultimates and combined attacks!'],
   soloTitle: ['🗡️ المغامرة الفردية (الأساسية)', '🗡️ Solo Adventure (main mode)'],
-  soloSub: ['العب وحدك مع فريقك ضد الظلال — بدون تسجيل وبدون أصدقاء.', 'Play alone with your team vs the shadows — no login, no friends needed.'],
+  soloSub: ['حرية كاملة: اختر أي مهمة وعدو وصعوبة وعنصر ومهارات. الأساس 1 ضد 1 وحدك، والرفيق اختياري ومطفأ افتراضيًا.', 'Full freedom: choose any mission, enemy, difficulty, element and skills. Default is 1v1 alone; companion is optional and off by default.'],
   onlineTitle: ['🌐 الأونلاين مع الأصدقاء (اختياري)', '🌐 Online with friends (optional)'],
-  soloStage: ['مهمة فردية', 'Solo mission'], locked: ['مقفلة', 'Locked'], lobbySolo:['المغامرة الفردية','Solo Adventure'], lobbySoloSub:['العب وحدك ضد الوحوش — الأساس','Play alone vs monsters — main mode'],
+  soloStage: ['مهمة فردية', 'Solo mission'], locked: ['مقفلة', 'Locked'], lobbySolo:['القصة والمغامرة','Story & Adventure'], lobbySoloSub:['العب وحدك ضد الوحوش — الأساس','Play alone vs monsters — main mode'],
   lobbyOnline:['الأونلاين مع الأصدقاء','Online with Friends'], lobbyOnlineSub:['اختياري — ادعُ صديقك','Optional — invite a friend'],
-  lobbyArena:['الأرينا','Arena'], lobbyArenaSub:['فريق ضد فريق','Team vs team'], lobbyShop:['المتجر والحقيبة','Shop & Bag'], lobbyShopSub:['معدات وأدوات','Gear and items'],
-  lobbySkills:['المهارات','Skills'], lobbySkillsSub:['شجرة المهارات','Skill tree'], lobbyTeam:['الفريق','Team'], lobbyTeamSub:['اختر رفيقين','Pick 2 companions'],
+  lobbyArena:['الأرينا','Arena'], lobbyArenaSub:['فريق ضد فريق','Team vs team'], lobbyShop:['المتجر','Shop'], lobbyShopSub:['معدات وأدوات','Gear and items'],
+  lobbySkills:['الأكاديمية والمهارات','Academy & Skills'], lobbySkillsSub:['شجرة المهارات','Skill tree'], lobbyTeam:['الفريق','Team'], lobbyTeamSub:['اختر رفيقين','Pick 2 companions'],
   lobbyQuests:['المهام والعالم','Quests & World'], lobbyQuestsSub:['مناطق ومهام يومية','Regions and daily quests'], lobbySettingsSub:['الصوت واللغة والجودة','Sound, language, quality'],
   weekendEvent:['حدث نهاية الأسبوع: خبرة ×2 • ذهب ×2','Weekend Event: Double EXP • Double Gold'],
   lobbyHq:['المقر والأكواد','Headquarters & Codes'], lobbyHqSub:['أكواد مكافآت ومعدات واستدعاء','Redeem codes, gear & summons'],
-  lobbyMissions:['غرفة المهام','Mission Room'], lobbySummons:['الاستدعاءات','Summons'], lobbySummonsSub:['مخلوقات تقاتل معك','Creatures that fight with you'],
+  lobbyMissions:['غرفة المهام','Mission Room'], lobbySummons:['حديقة الحيوانات','Pet Garden'], lobbySummonsSub:['مخلوقات تقاتل معك','Creatures that fight with you'],
   lobbyClan:['العشيرة','Clan'], lobbyClanSub:['العب مع عشيرتك','Play with your clan'],
   lobbyEvents:['الفعاليات','Events'], lobbyEventsSub:['مكافآت مضاعفة وهدايا','Double rewards & gifts'],
   festivalBanner:['مهرجان ضوء القمر: كود MOONLIGHT2026 في المقر 🎁','Moonlight Festival: code MOONLIGHT2026 at HQ 🎁'], rotateTitle: ['دوّر هاتفك للوضع الأفقي', 'Rotate your phone to landscape'], rotateSub: ['القتال مصمم بالعرض لتجربة أقوى وأوضح.', 'Battle is designed wide for a stronger, clearer experience.'], rotateContinue: ['العب بالطول على أي حال', 'Play in portrait anyway'],
@@ -102,17 +131,26 @@ function applyLang() {
   $('#langBtn').textContent = lang === 'ar' ? '🌐 English' : '🌐 العربية';
   $('#joinCodeInput').placeholder = lang === 'ar' ? 'رمز الغرفة' : 'Room code';
   localStorage.setItem('shinobi-lang', lang);
-  buildPickers(); renderPreview(); renderProfileChip(); renderSolo();
+  buildPickers(); renderPreview(); renderProfileChip(); renderSolo(); renderStory(); renderPetGarden(); renderTraining(); renderProfile(); renderMissionRoom(); applyProgressionLocks();
   if (state) render();
 }
 
 // ---------- profile ----------
 const profile = Object.assign(
-  { name: '', gender: 'male', element: 'fire', color: COLORS[0], xp: 0, gold: 0, wins: 0, team: ['kaito', 'yuna'], rewarded: [], soloStage: 1 },
+  { name: '', gender: 'male', element: 'fire', color: COLORS[0], xp: 0, gold: 0, wins: 0, team: ['kaito', 'yuna'], rewarded: [], soloStage: 1, storyChapter: 1, storyCompleted: [], pendingStory: null, petXp: 0, soloPet: false, tutorialDone: false, tutorialStep: 0, elementPoints: { fire: 0, water: 0, lightning: 0, earth: 0, wind: 0 }, soloMission: 'scout', soloDifficulty: 'normal', soloCompanion: false, soloCompanionId: 'kaito', loadout: [] },
   JSON.parse(localStorage.getItem('ninja-online-profile') || '{}')
 );
 if (!Array.isArray(profile.team) || profile.team.length !== 2) profile.team = ['kaito', 'yuna'];
 if (!Array.isArray(profile.rewarded)) profile.rewarded = [];
+if (!Array.isArray(profile.loadout)) profile.loadout = [];
+if (!SOLO_MISSIONS.some(m => m.id === profile.soloMission)) profile.soloMission = 'scout';
+if (!['easy','normal','hard'].includes(profile.soloDifficulty)) profile.soloDifficulty = 'normal';
+profile.soloCompanion = !!profile.soloCompanion;
+if (!profile.tutorialDone && (profile.level >= 3 || profile.wins > 0 || (profile.storyCompleted && profile.storyCompleted.length) || (profile.soloStage || 1) > 1)) profile.tutorialDone = true; // grandfather existing players
+if (!Array.isArray(profile.storyCompleted)) profile.storyCompleted = [];
+profile.storyChapter = Math.min(7, Math.max(1, profile.storyChapter || 1));
+profile.petXp = Math.max(0, profile.petXp || 0);
+profile.elementPoints = Object.assign({ fire: 0, water: 0, lightning: 0, earth: 0, wind: 0 }, profile.elementPoints || {}); profile.soloPet = !!profile.soloPet;
 const levelOf = xp => Math.min(20, 1 + Math.floor(Math.sqrt(xp / 50)));
 profile.level = levelOf(profile.xp);
 function saveProfile() {
@@ -125,7 +163,7 @@ function renderProfileChip() {
   const chip = $('#profileChip');
   chip.classList.remove('hidden');
   chip.textContent = `${ELEMENTS[profile.element].icon} ${t('level')} ${profile.level} • ⭐ ${profile.xp} • 🪙 ${profile.gold} • 🏆 ${profile.wins}`;
-  const lc = $('#lobbyChar'); if (lc) lc.src = CUT[profile.gender === 'female' ? 'female' : 'male'];
+  const lc = $('#lobbyChar'); if (lc) lc.src = CUT[profile.gender === 'female' ? 'female' : 'male']; const la = $('#lobbyAvatar'); if (la) la.src = CUT[profile.gender === 'female' ? 'female' : 'male'];
   const wb = $('#eventBannerText'); if (wb) { const d = new Date().getDay(); wb.textContent = (d === 5 || d === 6 || d === 0) ? t('weekendEvent') + ' • MOONLIGHT2026 🎁' : t('festivalBanner'); }
   const lp = $('#lobbyProfile'); if (lp) lp.textContent = `${profile.name || t('you')} • ${ELEMENTS[profile.element].icon} ${t('level')} ${profile.level} • ⭐ ${profile.xp} • 🪙 ${profile.gold}`;
 }
@@ -412,11 +450,11 @@ function mySide() {
 function playerPayload() {
   profile.name = $('#nameInput').value.trim() || 'نينجا';
   saveProfile();
-  return { name: profile.name, gender: profile.gender, element: profile.element, color: profile.color, level: profile.level, team: profile.team };
+  return { name: profile.name, gender: profile.gender, element: profile.element, color: profile.color, level: profile.level, team: profile.team, loadout: profile.loadout, soloCompanion: !!profile.soloCompanion, soloCompanionId: profile.soloCompanionId || profile.team[0], elementPoints: profile.elementPoints, petEnabled: !!profile.soloPet && profile.level >= 5, petLevel: petLevelOf(profile.petXp) };
 }
 
 // ---------- screens ----------
-function show(id) { ['splash', 'home', 'room', 'battle', 'skills', 'meta'].forEach(s => { const el = $('#screen-' + s); if (el) el.classList.toggle('hidden', s !== id); }); document.body.classList.toggle('on-splash', id === 'splash'); document.body.classList.toggle('in-battle', id === 'battle'); }
+function show(id) { ['splash', 'home', 'room', 'battle', 'skills', 'meta'].forEach(s => { const el = $('#screen-' + s); if (el) el.classList.toggle('hidden', s !== id); }); document.body.classList.toggle('on-splash', id === 'splash'); document.body.classList.toggle('in-battle', id === 'battle'); document.body.classList.toggle('in-lobby', id === 'home'); }
 function toast(text) {
   const el = $('#toast'); el.textContent = text; el.classList.remove('hidden');
   clearTimeout(el._h); el._h = setTimeout(() => el.classList.add('hidden'), 3200);
@@ -435,7 +473,7 @@ function render() {
       profile.xp += full ? state.rewards.xp : Math.floor(state.rewards.xp / 3);
       profile.gold += full ? state.rewards.gold : Math.floor(state.rewards.gold / 3);
     }
-    if (won) { profile.wins += 1; if (state.mode === 'solo') profile.soloStage = Math.max(profile.soloStage || 1, Math.min(3, (state.stage || 1) + 1)); }
+    if (won) { profile.wins += 1; if (state.mode === 'solo') { profile.soloStage = Math.max(profile.soloStage || 1, Math.min(7, (state.stage || 1) + 1)); if (profile.soloPet && profile.level >= 5) profile.petXp += state.difficulty === 'hard' ? 60 : 40; if (profile.pendingStory) { const ch = STORY_CHAPTERS.find(x => x.n === profile.pendingStory); if (ch && !profile.storyCompleted.includes(ch.n)) profile.storyCompleted.push(ch.n); profile.storyChapter = Math.max(profile.storyChapter || 1, Math.min(7, profile.pendingStory + 1)); profile.pendingOutro = profile.pendingStory; profile.pendingStory = null; } } }
     saveProfile();
     AudioFX.sfx(won ? 'win' : 'lose');
   }
@@ -475,8 +513,8 @@ function fighterHTML(f, idx, total, isFoe) {
   return `<div class="fighter ${isFoe ? 'enemy' : ''} ${f.alive ? '' : 'dead'} ${state.turnFighterId === f.id ? 'active-turn' : ''}" data-fighter="${f.id}" style="${pos};bottom:${sl[1]}%;--fs:${(sl[2] * big).toFixed(2)};z-index:${10 + Math.round((16 - sl[1]))}">
     <div class="plate">
       <div class="fname">${escapeHtml(fName(f))}${f.id === myId ? ' (' + t('you') + ')' : ''}${f.defending ? ' 🛡️' : ''}${f.chargeBonus ? ' 💪' : ''}${statuses ? ' <span class="status-row">' + statuses + '</span>' : ''}</div>
-      <div class="stat-row"><div class="bar hp ${hpPct <= 30 ? 'low' : ''}"><i style="width:${hpPct}%"></i></div><span class="stat-num">${f.hp}/${f.maxHp}</span></div>
-      <div class="stat-row chakra-row"><div class="bar chakra"><i style="width:${chPct}%"></i></div><span class="stat-num">${f.chakra}/${f.maxChakra}</span></div>
+      <div class="stat-row"><div class="bar hp ${hpPct <= 30 ? 'low' : ''}"><i style="width:${hpPct}%"></i></div><span class="stat-num">HP ${f.hp}/${f.maxHp}</span></div>
+      <div class="stat-row chakra-row"><div class="bar chakra"><i style="width:${chPct}%"></i></div><span class="stat-num">CP ${f.chakra}/${f.maxChakra}</span></div>
     </div>
     <div class="aura" style="background:radial-gradient(circle, ${el.color}cc 0%, ${el.color}44 45%, transparent 70%)"></div>
     <div class="art"><img class="fighter-img" src="${cutFor(f)}" alt="" draggable="false"></div>
@@ -490,10 +528,13 @@ function renderBattle() {
   const foes = state.fighters.filter(f => f.side !== side);
   $('#teamSide').innerHTML = allies.map((f,i)=>fighterHTML(f,i,allies.length,false)).join('');
   $('#enemySide').innerHTML = foes.map((f,i)=>fighterHTML(f,i,foes.length,true)).join('');
-  $('#turnOrderStrip').innerHTML = (state.turnOrder || []).map(id => {
+  const order = state.turnOrder || [];
+  const currentIdx = Math.max(0, order.indexOf(state.turnFighterId));
+  const upcoming = order.slice(currentIdx).concat(order.slice(0, currentIdx));
+  $('#turnOrderStrip').innerHTML = `<span class="timeline-label">${lang === 'ar' ? '⏱️ التالي' : '⏱️ Next'}</span>` + upcoming.map((id, i) => {
     const f = state.fighters.find(x => x.id === id);
     if (!f) return '';
-    return `<span class="turn-chip ${state.turnFighterId === id ? 'active' : ''} ${f.alive ? '' : 'dead'}">${ELEMENTS[f.element].icon} ${escapeHtml(fName(f))}</span>`;
+    return `<span class="turn-chip ${i === 0 ? 'active' : ''} ${f.alive ? '' : 'dead'}" title="${escapeHtml(fName(f))}"><img src="${cutFor(f)}" alt="">${i === 0 ? '▶' : i} ${escapeHtml(fName(f))}</span>`;
   }).join('');
 
   const active = state.fighters.find(f => f.id === state.turnFighterId);
@@ -504,7 +545,7 @@ function renderBattle() {
   $('#battleLog').scrollTop = 1e6;
 
   if (active) {
-    $('#activeChakraLabel').textContent = `🔵 ${fName(active)} — ${active.chakra}/${active.maxChakra}`;
+    $('#activeChakraLabel').textContent = `🔵 CP ${fName(active)} — ${active.chakra}/${active.maxChakra}`;
     $('#activeChakraFill').style.width = Math.round(100 * active.chakra / active.maxChakra) + '%';
   }
 
@@ -523,11 +564,11 @@ function renderBattle() {
 
   const ro = $('#rotateOverlay');
   if (ro) ro.classList.toggle('hidden', !(window.innerHeight > window.innerWidth && !sessionStorage.getItem('shinobi-portrait-ok')));
-  renderActions(active, myTurn);
+  renderActions(active, myTurn); renderTutorialBanner();
   const overlay = $('#finishOverlay');
   if (state.phase === 'finished') {
     const won = (state.mode === 'coop' || state.mode === 'solo') ? state.winner === 'players' : state.winner === myId;
-    $('#finishTitle').textContent = won ? t('victory') : t('defeat');
+    $('#finishTitle').textContent = state.winner === 'fled' ? (lang === 'ar' ? '🏃 عدت إلى القرية' : '🏃 Returned to village') : won ? t('victory') : t('defeat');
     const fa = $('#finishArt'); if (fa) fa.src = won ? CUT[profile.gender === 'female' ? 'female' : 'male'] : CUT.oni;
     $('#finishRewards').textContent = state.rewards ? `${t('rewards')}: ⭐ ${state.rewards.xp} ${t('xp')} • 🪙 ${state.rewards.gold} ${t('gold')}` : '';
     overlay.classList.remove('hidden');
@@ -536,9 +577,9 @@ function renderBattle() {
 
 function actBtn(action, icon, label, opts = {}) {
   const dis = opts.disabled ? 'disabled' : '';
-  const cost = opts.cost != null ? `<span class="cost">${opts.cost}</span>` : '';
+  const cost = opts.cost != null ? `<span class="cost">${opts.cost}</span>` : ''; const cdBadge = opts.cooldown > 0 ? `<span class="cooldown">⏳${opts.cooldown}</span>` : '';
   return `<button class="act ${opts.cls || ''} ${opts.selected ? 'selected' : ''}" data-action="${action}" ${opts.skill ? `data-skill="${opts.skill}"` : ''} ${dis} title="${label}">
-    ${cost}<span class="icon">${icon}</span><span class="label">${label}</span></button>`;
+    ${cost}${cdBadge}<span class="icon">${icon}</span><span class="label">${label}</span></button>`;
 }
 
 function renderActions(active, myTurn) {
@@ -551,25 +592,28 @@ function renderActions(active, myTurn) {
   const skillDis = s => active.level < s.level || cd(s.id) > 0 || active.chakra < s.cost;
   const companionsAlive = state.fighters.filter(f => f.ownerId === myId && !f.isMain && f.alive).length;
 
-  bar.innerHTML = [
-    actBtn('attack', '🗡️', t('attack')),
-    actBtn('charge', '💙', t('chakra')),
+  const core = [
+    actBtn('attack', '🗡️', t('attack'), { cls: 'core' }),
+    actBtn('charge', '💙', t('charge'), { cls: 'core' }),
+    state.mode === 'solo' ? actBtn('flee', '🏃', t('run'), { cls: 'core run' }) : '',
+    actBtn('skip', '⏭️', t('skip'), { cls: 'core' }),
+  ].join('');
+  bar.innerHTML = core + [
     actBtn('ninjutsu-menu', ELEMENTS[active.element].icon, t('ninjutsu'), { selected: subMenu === 'ninjutsu' }),
-    actBtn('taijutsu', '👊', t('taijutsu'), { cost: cat.taijutsu.cost, disabled: skillDis(cat.taijutsu) }),
-    actBtn('genjutsu', '👁️', t('genjutsu'), { cost: cat.genjutsu.cost, disabled: skillDis(cat.genjutsu) }),
+    actBtn('taijutsu', '👊', t('taijutsu'), { cost: cat.taijutsu.cost, cooldown: cd(cat.taijutsu.id), disabled: skillDis(cat.taijutsu) }),
+    actBtn('genjutsu', '👁️', t('genjutsu'), { cost: cat.genjutsu.cost, cooldown: cd(cat.genjutsu.id), disabled: skillDis(cat.genjutsu) }),
     actBtn('defend', '🛡️', t('defend')),
     actBtn('item', '🧪', t('items') + ' ' + active.potions, { disabled: active.potions <= 0 }),
-    actBtn('ultimate', cat.ultimate.icon, t('ultimate'), { cls: 'ultimate', cost: cat.ultimate.cost, disabled: skillDis(cat.ultimate) }),
-    actBtn('combined', '🌟', t('combined'), { cls: 'combined', cost: 30, disabled: !active.isMain || companionsAlive < 2 || (me.combinedCooldown || 0) > 0 || active.chakra < 30 }),
-    active.role === 'support'
-      ? actBtn('support-menu', '💚', t('support'), { cost: 16, disabled: active.chakra < 16, selected: subMenu === 'support' })
-      : actBtn('support-menu', '💚', t('support'), { disabled: true }),
-    actBtn('summon', '🐉', t('summon'), { cls: 'summon', disabled: !active.isMain || !me.summon || me.summonUsed }),
+    actBtn('ultimate', cat.ultimate.icon, t('ultimate'), { cls: 'ultimate', cost: cat.ultimate.cost, cooldown: cd(cat.ultimate.id), disabled: skillDis(cat.ultimate) }),
+    companionsAlive >= 2 ? actBtn('combined', '🌟', t('combined'), { cls: 'combined', cost: 30, disabled: !active.isMain || (me.combinedCooldown || 0) > 0 || active.chakra < 30 }) : '',
+    active.role === 'support' ? actBtn('support-menu', '💚', t('support'), { cost: 16, disabled: active.chakra < 16, selected: subMenu === 'support' }) : '',
+    active.isMain && me.summon ? actBtn('summon', '🐉', t('summon'), { cls: 'summon', disabled: me.summonUsed }) : '',
   ].join('');
 
   if (subMenu === 'ninjutsu') {
-    sub.innerHTML = cat.ninjutsu.map(s =>
-      actBtn('ninjutsu', s.icon, lang === 'ar' ? s.name : s.nameEn, { skill: s.id, cost: s.cost, disabled: skillDis(s) })).join('');
+    const loadout = active.isMain && me.loadout && me.loadout.length ? me.loadout : null;
+    sub.innerHTML = cat.ninjutsu.filter(s => !loadout || loadout.includes(s.id)).map(s =>
+      actBtn('ninjutsu', s.icon, lang === 'ar' ? s.name : s.nameEn, { skill: s.id, cost: s.cost, cooldown: cd(s.id), disabled: skillDis(s) })).join('');
     sub.classList.remove('hidden');
   } else if (subMenu === 'support') {
     sub.innerHTML =
@@ -589,7 +633,7 @@ function renderActions(active, myTurn) {
       else if (a === 'support-shield') { action.type = 'support'; action.mode = 'shield'; action.targetId = selectedAlly || active.id; }
       else if (selectedTarget) action.targetId = selectedTarget;
       subMenu = null;
-      send({ type: 'action', action });
+      advanceTutorial(action.type); send({ type: 'action', action });
     };
   });
 }
@@ -641,7 +685,7 @@ async function animateEvent(ev) {
     AudioFX.sfx(ev.kind === 'ultimate' || ev.kind === 'combined' ? 'ultimate' : 'skill');
     setTimeout(() => banner.classList.add('hidden'), 1500);
   }
-  if (['attack', 'skill', 'ultimate', 'combined'].includes(ev.kind) && actor && target) {
+  if (['attack', 'skill', 'ultimate', 'combined', 'pet-attack', 'pet-heal'].includes(ev.kind) && actor && target) {
     if (ev.kind === 'combined' && ev.teamIds) ev.teamIds.forEach(id => { const el = fighterEl(id); if (el) { el.classList.add('charging'); setTimeout(() => el.classList.remove('charging'), 900); } });
     const ar0 = actor.getBoundingClientRect(), tr0 = target.getBoundingClientRect();
     const dx = (tr0.left + tr0.width / 2) - (ar0.left + ar0.width / 2);
@@ -666,7 +710,7 @@ async function animateEvent(ev) {
     proj.textContent = '💥';
     spawnBurst(target, ev.element, ev.kind === 'ultimate' || ev.kind === 'combined' ? 30 : 18);
     if (!ev.dodged) { target.classList.add('hurt'); stage.classList.add('shake'); AudioFX.sfx('hit'); }
-    spawnNumber(target, ev.dodged ? t('dodge') : '-' + ev.amount + (ev.crit ? ' ' + t('crit') : ''), ev.dodged ? 'dodge' : ev.crit ? 'crit' : '');
+    spawnNumber(target, ev.kind === 'pet-heal' ? '+' + ev.amount : ev.dodged ? t('dodge') : '-' + ev.amount + (ev.crit ? ' ' + t('crit') : ''), ev.dodged ? 'dodge' : ev.crit ? 'crit' : '');
     await sleep(480);
     proj.remove();
     target.classList.remove('hurt'); stage.classList.remove('shake');
@@ -755,7 +799,7 @@ function buildPickers() {
   $('#elementRow').innerHTML = Object.entries(ELEMENTS).map(([key, e]) =>
     `<button class="pick ${profile.element === key ? 'selected' : ''}" data-el="${key}">${e.icon} ${elName(key)}</button>`).join('');
   document.querySelectorAll('#elementRow .pick').forEach(b => {
-    b.onclick = () => { profile.element = b.dataset.el; buildPickers(); renderPreview(); saveProfile(); AudioFX.ensure(); AudioFX.sfx('tap'); };
+    b.onclick = () => { profile.element = b.dataset.el; profile.loadout = profile.loadout.filter(id => LOADOUT_SKILLS[profile.element].some(x => x[0] === id)); buildPickers(); renderPreview(); renderSolo(); saveProfile(); AudioFX.ensure(); AudioFX.sfx('tap'); };
   });
   $('#colorRow').innerHTML = COLORS.map(c =>
     `<button class="swatch ${profile.color === c ? 'selected' : ''}" data-color="${c}" style="background:${c}" aria-label="color"></button>`).join('');
@@ -787,14 +831,40 @@ function buildPickers() {
 }
 function renderSolo() {
   const box = $('#soloActions'); if (!box) return;
-  const unlocked = profile.soloStage || 1;
-  box.innerHTML = [1,2,3].map(st => `<button class="big ${st===unlocked?'primary':'coop'}" data-solo="${st}" ${st>unlocked?'disabled style="opacity:.45"':''}>${st>unlocked?'🔒':'🗡️'} ${t('soloStage')} ${st}${st>unlocked?' — '+t('locked'):''}</button>`).join('');
-  box.querySelectorAll('[data-solo]').forEach(b => b.onclick = () => createRoom('solo', Number(b.dataset.solo)));
+  const ar = lang === 'ar';
+  const mission = SOLO_MISSIONS.find(m => m.id === profile.soloMission) || SOLO_MISSIONS[0];
+  const diffs = [['easy', ar ? 'سهل' : 'Easy', '🌿'], ['normal', ar ? 'عادي' : 'Normal', '⚔️'], ['hard', ar ? 'صعب' : 'Hard', '🔥']];
+  const skills = LOADOUT_SKILLS[profile.element] || [];
+  box.innerHTML = `
+    <div class="mission-grid">${SOLO_MISSIONS.map(m => `
+      <button class="mission-card ${profile.soloMission === m.id ? 'selected' : ''}" data-mission="${m.id}">
+        <img src="${CUT[m.art]}" alt=""><span class="mission-name">${m.icon} ${ar ? m.name : m.nameEn}</span>
+        <small>${ar ? 'مستوى مقترح' : 'Suggested Lv'} ${m.level} • ⭐${m.xp} • 🪙${m.gold}${(profile.soloStage || 1) > m.stage ? ' • ✅' : ''}</small>
+      </button>`).join('')}</div>
+    <div class="freedom-row"><strong>${ar ? 'الصعوبة:' : 'Difficulty:'}</strong>${diffs.map(([id,label,icon]) => `<button class="pick ${profile.soloDifficulty === id ? 'selected' : ''}" data-diff="${id}">${icon} ${label}</button>`).join('')}</div>
+    <div class="freedom-row"><strong>${ar ? 'العنصر:' : 'Element:'}</strong>${Object.entries(ELEMENTS).map(([id,e]) => `<button class="pick ${profile.element === id ? 'selected' : ''}" data-solo-el="${id}">${e.icon} ${elName(id)}</button>`).join('')}</div>
+    <div class="freedom-row"><strong>${ar ? 'مهاراتك (اختر حتى 3):' : 'Skills (pick up to 3):'}</strong>${skills.map(([id,name,nameEn,icon,level,cost]) => `<button class="pick ${profile.loadout.includes(id) ? 'selected' : ''}" data-loadout="${id}" ${profile.level < level ? 'disabled title="Lv ' + level + '"' : ''}>${icon} ${ar ? name : nameEn} 🔵${cost}${profile.level < level ? ' 🔒' + level : ''}</button>`).join('')}</div>
+    <div class="freedom-row"><strong>${ar ? 'رفيق/حيوان اختياري:' : 'Optional companion/pet:'}</strong>
+      <button class="pick ${!profile.soloCompanion ? 'selected' : ''}" data-companion-toggle="off">${ar ? 'وحدي 1 ضد 1' : 'Alone 1v1'}</button>
+      <button class="pick ${profile.soloCompanion ? 'selected' : ''}" data-companion-toggle="on">${ar ? 'مع رفيق' : 'With companion'}</button>
+      <button class="pick ${profile.soloPet ? 'selected' : ''}" data-pet-toggle ${profile.level < 5 ? 'disabled' : ''}>🦊 ${profile.level < 5 ? (ar ? 'الحيوان يفتح مستوى 5' : 'Pet unlocks Lv5') : (ar ? 'مع لوما' : 'With Luma')}</button>
+      ${profile.soloCompanion ? COMPANIONS.map(c => `<button class="pick ${profile.soloCompanionId === c.id ? 'selected' : ''}" data-solo-comp="${c.id}">${ELEMENTS[c.element].icon} ${fName(c)}</button>`).join('') : ''}
+    </div>
+    <button class="big primary solo-start" id="startSoloBtn" ${progressionUnlocked() ? '' : 'disabled'}>⚔️ ${ar ? 'ابدأ' : 'Start'}: ${ar ? mission.name : mission.nameEn} • ${profile.soloPet ? (ar ? 'أنت + لوما ضد عدو واحد' : 'you + Luma vs one enemy') : profile.soloCompanion ? (ar ? 'مع رفيق ضد عدو واحد' : 'with companion vs one enemy') : '1v1'}</button>
+    <p class="sub">${ar ? 'كل المهمات مفتوحة بأي ترتيب. يمكنك الهروب أو العودة للقرية في أي وقت.' : 'Every mission is open in any order. Flee or return to the village anytime.'}</p>`;
+  box.querySelectorAll('[data-mission]').forEach(b => b.onclick = () => { profile.soloMission = b.dataset.mission; saveProfile(); renderSolo(); AudioFX.sfx('tap'); });
+  box.querySelectorAll('[data-diff]').forEach(b => b.onclick = () => { profile.soloDifficulty = b.dataset.diff; saveProfile(); renderSolo(); AudioFX.sfx('tap'); });
+  box.querySelectorAll('[data-solo-el]').forEach(b => b.onclick = () => { profile.element = b.dataset.soloEl; profile.loadout = profile.loadout.filter(id => LOADOUT_SKILLS[profile.element].some(x => x[0] === id)); buildPickers(); renderPreview(); saveProfile(); renderSolo(); AudioFX.sfx('tap'); });
+  box.querySelectorAll('[data-loadout]').forEach(b => b.onclick = () => { const id = b.dataset.loadout; profile.loadout = profile.loadout.includes(id) ? profile.loadout.filter(x => x !== id) : [...profile.loadout, id].slice(-3); saveProfile(); renderSolo(); AudioFX.sfx('tap'); });
+  box.querySelectorAll('[data-companion-toggle]').forEach(b => b.onclick = () => { profile.soloCompanion = b.dataset.companionToggle === 'on'; if (profile.soloCompanion) profile.soloPet = false; saveProfile(); renderSolo(); AudioFX.sfx('tap'); });
+  box.querySelectorAll('[data-pet-toggle]').forEach(b => b.onclick = () => { profile.soloPet = !profile.soloPet; if (profile.soloPet) profile.soloCompanion = false; saveProfile(); renderSolo(); AudioFX.sfx('tap'); });
+  box.querySelectorAll('[data-solo-comp]').forEach(b => b.onclick = () => { profile.soloCompanionId = b.dataset.soloComp; saveProfile(); renderSolo(); AudioFX.sfx('tap'); });
+  const startBtn = $('#startSoloBtn'); if (startBtn) startBtn.onclick = () => createRoom('solo', mission.stage);
 }
-async function createRoom(mode, stage) {
+async function createRoom(mode, stage, options = {}) {
   AudioFX.ensure(); AudioFX.sfx('tap');
   $('#homeError').textContent = '';
-  try { await connect(); send({ type: 'create_room', mode, stage: stage || 1, player: playerPayload() }); }
+  try { await connect(); send({ type: 'create_room', mode, stage: stage || 1, missionId: mode === 'solo' ? (options.missionId || profile.soloMission) : null, difficulty: mode === 'solo' ? profile.soloDifficulty : 'normal', player: playerPayload() }); }
   catch (e) { $('#homeError').textContent = e.message; }
 }
 async function joinRoom(code) {
@@ -824,6 +894,256 @@ function renderSkillTree() {
       }).join('')}
     </div>`;
   }).join('');
+}
+
+
+let storyDialogueState = null;
+function storyArt(key) { return key === 'hero' ? CUT[profile.gender === 'female' ? 'female' : 'male'] : (CUT[key] || ART[key] || CUT.scout); }
+function renderStory() {
+  const box = $('#storyChapters'); if (!box) return;
+  const ar = lang === 'ar';
+  box.innerHTML = `<div class="mission-grid">${STORY_CHAPTERS.map(ch => {
+    const unlocked = ch.n <= (profile.storyChapter || 1);
+    const done = profile.storyCompleted.includes(ch.n);
+    return `<button class="mission-card story-card ${done ? 'done' : ''}" data-chapter="${ch.n}" ${unlocked && progressionUnlocked() ? '' : 'disabled'}>
+      <img src="${storyArt(ch.enemyArt)}" alt=""><span class="mission-name">${unlocked ? '📖' : '🔒'} ${ar ? ch.title : ch.titleEn}</span>
+      <small>${ar ? 'الشخصية:' : 'NPC:'} ${ar ? ch.npc : ch.npcEn} ${done ? '• ✅ ' + (ar ? 'مكتمل' : 'Complete') : unlocked ? '• ▶ ' + (ar ? 'ابدأ الحوار' : 'Start dialogue') : '• ' + (ar ? 'أكمل الفصل السابق' : 'Finish previous chapter')}</small>
+    </button>`;
+  }).join('')}</div>`;
+  box.querySelectorAll('[data-chapter]').forEach(b => b.onclick = () => openStoryDialogue(Number(b.dataset.chapter)));
+  if (profile.pendingOutro) {
+    const ch = STORY_CHAPTERS.find(x => x.n === profile.pendingOutro);
+    if (ch) showStoryOutro(ch);
+  }
+}
+function openStoryDialogue(n) {
+  const ch = STORY_CHAPTERS.find(x => x.n === n); if (!ch) return;
+  storyDialogueState = { chapter: ch, index: 0 };
+  renderStoryDialogue();
+  $('#storyDialogue').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+function renderStoryDialogue() {
+  const box = $('#storyDialogue'); if (!box || !storyDialogueState) return;
+  const ar = lang === 'ar'; const { chapter: ch, index } = storyDialogueState;
+  const line = ch.intro[index];
+  box.classList.remove('hidden');
+  box.innerHTML = `<div class="dialogue-head"><strong>${ar ? ch.title : ch.titleEn}</strong><span>${index + 1}/${ch.intro.length}</span></div>
+    <div class="dialogue-body"><img src="${storyArt(line[2])}" alt=""><div><strong>${ar ? line[0] : line[1]}</strong><p>${ar ? line[3] : line[4]}</p></div></div>
+    <div class="actions">
+      ${index < ch.intro.length - 1 ? `<button class="big primary" id="storyNext">${ar ? 'التالي ▶' : 'Next ▶'}</button>` : `<button class="big primary" id="storyStart">⚔️ ${ar ? 'ابدأ قتال الفصل 1 ضد 1' : 'Start chapter 1v1 battle'}</button>`}
+      <button class="big ghost" id="storySkip">${ar ? 'تخطي الحوار والقتال' : 'Skip dialogue & fight'}</button>
+      <button class="big ghost" id="storyClose">${ar ? 'عودة للقرية' : 'Back to village'}</button>
+    </div>`;
+  const next = $('#storyNext'); if (next) next.onclick = () => { storyDialogueState.index += 1; renderStoryDialogue(); };
+  const start = () => { const mission = SOLO_MISSIONS.find(m => m.id === ch.mission); profile.soloMission = ch.mission; profile.pendingStory = ch.n; saveProfile(); createRoom('solo', mission ? mission.stage : ch.n, { missionId: ch.mission }); };
+  const startBtn = $('#storyStart'); if (startBtn) startBtn.onclick = start;
+  $('#storySkip').onclick = start;
+  $('#storyClose').onclick = () => { box.classList.add('hidden'); storyDialogueState = null; };
+}
+function showStoryOutro(ch) {
+  const box = $('#storyDialogue'); if (!box) return;
+  const ar = lang === 'ar';
+  box.classList.remove('hidden');
+  box.innerHTML = `<div class="dialogue-head"><strong>🏆 ${ar ? ch.title : ch.titleEn}</strong></div>
+    <div class="dialogue-body"><img src="${storyArt('hero')}" alt=""><div><strong>${ar ? 'نهاية الفصل' : 'Chapter complete'}</strong><p>${ar ? ch.outro : 'Chapter complete. The next chapter is now unlocked in the village.'}</p></div></div>
+    <div class="actions"><button class="big primary" id="outroClose">${ar ? 'متابعة في القرية' : 'Continue in village'}</button></div>`;
+  $('#outroClose').onclick = () => { profile.pendingOutro = null; saveProfile(); box.classList.add('hidden'); renderStory(); };
+}
+function renderPetGarden() {
+  const box = $('#petGardenBody'); if (!box) return;
+  const ar = lang === 'ar';
+  const level = petLevelOf(profile.petXp); const stage = petStageOf(level);
+  const unlocked = profile.level >= 5;
+  const nextXp = level >= 20 ? profile.petXp : Math.pow(level, 2) * 60;
+  box.innerHTML = `<div class="pet-card">
+    <img src="${CUT['pet' + stage]}" alt="">
+    <div><strong>🦊 ${ar ? 'لوما ثعلب القمر' : 'Luma, Moon Fox'}</strong>
+    <p>${unlocked ? `${ar ? 'مستوى الحيوان' : 'Pet level'} ${level} • ${ar ? 'التطور' : 'Evolution'} ${stage}/3 • XP ${profile.petXp}/${nextXp}` : `🔒 ${ar ? 'يفتح عند مستوى اللاعب 5' : 'Unlocks at player level 5'} (${ar ? 'مستواك' : 'you'} ${profile.level})`}</p>
+    <p>${ar ? 'الإحصائيات:' : 'Stats:'} HP ${75 + level * 17} • ${ar ? 'هجوم' : 'ATK'} ${8 + level * 2} • ${ar ? 'علاج تلقائي عند انخفاض صحتك، وهجوم في دوره.' : 'Auto-heals when your HP is low, otherwise attacks on its turn.'}</p>
+    <p>${ar ? 'التطور: مستوى حيوان 5 = ذيلان، مستوى 10 = الشكل الملكي بثلاثة ذيول.' : 'Evolution: pet Lv5 = two tails, Lv10 = royal three-tail form.'}</p>
+    <div class="actions">
+      <button class="big ${profile.soloPet ? 'primary' : 'ghost'}" id="petToggleBtn" ${unlocked ? '' : 'disabled'}>${profile.soloPet ? '✅ ' + (ar ? 'لوما معك في الفردي' : 'Luma joins solo') : (ar ? 'اصطحب لوما في الفردي' : 'Bring Luma in solo')}</button>
+      <button class="big coop" id="petTrainBtn" ${unlocked && profile.gold >= 100 ? '' : 'disabled'}>🍖 ${ar ? 'إطعام وتدريب' : 'Feed & train'} — 🪙100 (+60 XP)</button>
+      <button class="big ghost" id="openSummonsBtn">🐉 ${ar ? 'الاستدعاءات' : 'Summons'}</button>
+    </div></div></div>`;
+  const toggle = $('#petToggleBtn'); if (toggle) toggle.onclick = () => { profile.soloPet = !profile.soloPet; if (profile.soloPet) profile.soloCompanion = false; saveProfile(); renderPetGarden(); renderSolo(); };
+  const train = $('#petTrainBtn'); if (train) train.onclick = () => { if (profile.gold < 100) return; profile.gold -= 100; profile.petXp += 60; saveProfile(); renderPetGarden(); renderSolo(); AudioFX.sfx('win'); };
+  const summons = $('#openSummonsBtn'); if (summons) summons.onclick = () => { if (window.MetaUI) MetaUI.open('summons'); };
+}
+const TUTORIAL_STEPS = [
+ ['attack','⚔️ الخطوة 1: اضغط «هجوم» لضرب دمية التدريب.','⚔️ Step 1: Tap Attack to hit the training dummy.'],
+ ['charge','💙 الخطوة 2: اضغط «شحن» لرفع الشاكرا مع الهالة.','💙 Step 2: Tap Charge to raise chakra with an aura.'],
+ ['ninjutsu','🤟 الخطوة 3: افتح النينجتسو واختر مهارة؛ شاهد أختام اليد قبل الضربة.','🤟 Step 3: Open Ninjutsu and pick a skill; watch the hand seals.'],
+ ['defend','🛡️ الخطوة 4: اضغط «دفاع» لتقليل الضرر.','🛡️ Step 4: Tap Defend to reduce damage.'],
+ ['flee','🏃 الخطوة 5: اضغط «هروب» للعودة الآمنة إلى القرية وإنهاء التدريب.','🏃 Step 5: Tap Run to return safely to the village and finish training.'],
+];
+function renderTraining() {
+  const box = $('#trainingBody'); if (!box) return;
+  const ar = lang === 'ar';
+  box.innerHTML = `<div class="actions">
+    <button class="big primary" id="startTrainingBtn">🎯 ${profile.tutorialDone ? (ar ? 'إعادة التدريب' : 'Replay training') : (ar ? 'ابدأ تدريب المبتدئين' : 'Start beginner training')}</button>
+    <button class="big ghost" id="skipTrainingBtn">${ar ? 'تخطي التدريب' : 'Skip tutorial'}</button>
+    <button class="big coop" id="academySkillsBtn">🌳 ${ar ? 'شجرة المهارات' : 'Skill tree'}</button>
+  </div><p class="sub">${profile.tutorialDone ? '✅ ' + (ar ? 'أكملت التدريب. يمكنك إعادته في أي وقت لمكافأة دمية التدريب.' : 'Training complete. Replay anytime for dummy rewards.') : (ar ? 'مكافأة التدريب: ⭐30 خبرة و🪙40 ذهب عند هزيمة الدمية، أو تعلّم الهروب بأمان.' : 'Training reward: ⭐30 XP and 🪙40 gold for beating the dummy, or learn to flee safely.')}</p>`;
+  $('#startTrainingBtn').onclick = () => { profile.tutorialDone = false; profile.tutorialStep = 0; profile.soloMission = 'training'; saveProfile(); createRoom('solo', 0, { missionId: 'training' }); };
+  $('#skipTrainingBtn').onclick = () => { profile.tutorialDone = true; profile.tutorialStep = TUTORIAL_STEPS.length; saveProfile(); renderTraining(); renderStory(); renderMissionRoom(); renderSolo(); applyProgressionLocks(); toast(ar ? 'تم تخطي التدريب. يمكنك إعادته من الأكاديمية.' : 'Tutorial skipped. Replay it from the academy anytime.'); };
+  $('#academySkillsBtn').onclick = () => { renderSkillTree(); show('skills'); };
+}
+function renderTutorialBanner() {
+  const banner = $('#tutorialBanner'); if (!banner) return;
+  const active = state && state.mode === 'solo' && state.missionId === 'training' && !profile.tutorialDone && state.phase === 'battle';
+  banner.classList.toggle('hidden', !active);
+  if (active) {
+    const step = TUTORIAL_STEPS[Math.min(profile.tutorialStep || 0, TUTORIAL_STEPS.length - 1)];
+    banner.innerHTML = `${lang === 'ar' ? step[1] : step[2]} <button id="tutorialSkipBattle" class="chip btn">${lang === 'ar' ? 'تخطي' : 'Skip'}</button>`;
+    const skip = $('#tutorialSkipBattle'); if (skip) skip.onclick = () => { profile.tutorialDone = true; saveProfile(); renderTutorialBanner(); };
+  }
+}
+function advanceTutorial(actionType) {
+  if (!state || state.missionId !== 'training' || profile.tutorialDone) return;
+  const step = TUTORIAL_STEPS[profile.tutorialStep || 0];
+  if (!step || step[0] !== actionType) return;
+  profile.tutorialStep = (profile.tutorialStep || 0) + 1;
+  if (profile.tutorialStep >= TUTORIAL_STEPS.length) profile.tutorialDone = true;
+  saveProfile(); renderTutorialBanner();
+}
+
+
+function renderProfile() {
+  const box = $('#profileBody'); if (!box) return;
+  const ar = lang === 'ar';
+  const pts = profile.elementPoints;
+  const earned = Math.max(0, (profile.level - 1) * 3);
+  const spent = Object.values(pts).reduce((a, b) => a + (b || 0), 0);
+  const left = Math.max(0, earned - spent);
+  const maxHp = 110 + profile.level * 14 + pts.water * 8 + pts.earth * 6;
+  const maxCp = 55 + profile.level * 6 + pts.water * 2;
+  const atk = Math.round((13 + profile.level * 2) * 1.15) + pts.fire;
+  const def = 3 + Math.floor(profile.level / 2) + Math.floor(pts.earth / 2);
+  const agility = 10 + Math.floor(profile.level / 3) + 3 + Math.floor(pts.lightning / 2) + Math.floor(pts.wind / 3);
+  const crit = Math.round((0.20 + pts.lightning * 0.004) * 100);
+  const dodge = Math.round((0.08 + pts.wind * 0.004) * 100);
+  const xpNext = Math.pow(profile.level, 2) * 50;
+  const petLevel = petLevelOf(profile.petXp);
+  box.innerHTML = `<div class="profile-card">
+    <div class="profile-main"><img src="${CUT[profile.gender === 'female' ? 'female' : 'male']}" alt="">
+      <div><strong>${escapeHtml(profile.name || (ar ? 'نينجا جديد' : 'New Ninja'))}</strong>
+      <p>${ELEMENTS[profile.element].icon} ${elName(profile.element)} • ${ar ? 'مستوى' : 'Level'} ${profile.level} • 🏆 ${profile.wins} • 🪙 ${profile.gold}</p>
+      <div class="profile-bars">
+        <label>HP ${maxHp}<span class="bar hp"><i style="width:100%"></i></span></label>
+        <label>CP ${maxCp}<span class="bar chakra"><i style="width:100%"></i></span></label>
+        <label>XP ${profile.xp}/${xpNext}<span class="bar xp"><i style="width:${Math.min(100, Math.round(profile.xp / xpNext * 100))}%"></i></span></label>
+      </div>
+      <p>⚔️ ${ar ? 'هجوم' : 'ATK'} ${atk} • 🛡️ ${ar ? 'دفاع' : 'DEF'} ${def} • 🏃 ${ar ? 'رشاقة' : 'Agility'} ${agility} • 💥 ${ar ? 'نقدي' : 'Crit'} ${crit}% • 💨 ${ar ? 'تفادٍ' : 'Dodge'} ${dodge}%</p>
+      <p>🦊 ${ar ? 'لوما' : 'Luma'}: ${profile.level >= 5 ? (ar ? 'مستوى' : 'Lv') + ' ' + petLevel : '🔒 Lv5'} • 📖 ${ar ? 'القصة' : 'Story'} ${profile.storyCompleted.length}/6</p></div>
+    </div>
+    <h3>✨ ${ar ? 'نقاط العناصر' : 'Element points'} — ${ar ? 'المتبقي' : 'Left'}: ${left} <small>(${ar ? 'تكسب 3 نقاط كل مستوى' : 'earn 3 points per level'})</small></h3>
+    <div class="element-points">${Object.entries(ELEMENTS).map(([id, e]) => `<div class="element-point">
+      <span>${e.icon} ${elName(id)}</span><strong>${pts[id] || 0}</strong>
+      <button class="pick" data-point-minus="${id}" ${pts[id] <= 0 ? 'disabled' : ''}>−</button>
+      <button class="pick" data-point-plus="${id}" ${left <= 0 ? 'disabled' : ''}>+</button>
+      <small>${{fire:ar?'هجوم +1':'ATK +1',water:ar?'HP/CP':'HP/CP',lightning:ar?'سرعة/نقدي':'Speed/crit',earth:ar?'دفاع/HP':'DEF/HP',wind:ar?'تفادٍ/سرعة':'Dodge/speed'}[id]}</small>
+    </div>`).join('')}</div>
+    <div class="profile-bottom-menu">
+      <button data-profile-go="profile">👤<span>${ar ? 'الملف' : 'Profile'}</span></button>
+      <button data-profile-go="pets">🦊<span>${ar ? 'الحيوانات' : 'Pets'}</span></button>
+      <button data-profile-go="gear">🎒<span>${ar ? 'المعدات' : 'Gear'}</span></button>
+      <button data-profile-go="jutsu">🤟<span>${ar ? 'الجتسو' : 'Jutsu'}</span></button>
+      <button data-profile-go="talent">🌳<span>${ar ? 'الموهبة' : 'Talent'}</span></button>
+      <button data-profile-go="option">⚙️<span>${ar ? 'الخيارات' : 'Option'}</span></button>
+    </div>
+  </div>`;
+  box.querySelectorAll('[data-point-plus]').forEach(b => b.onclick = () => { if (left <= 0) return; profile.elementPoints[b.dataset.pointPlus] += 1; saveProfile(); renderProfile(); AudioFX.sfx('tap'); });
+  box.querySelectorAll('[data-point-minus]').forEach(b => b.onclick = () => { const id = b.dataset.pointMinus; if (profile.elementPoints[id] <= 0) return; profile.elementPoints[id] -= 1; saveProfile(); renderProfile(); AudioFX.sfx('tap'); });
+  box.querySelectorAll('[data-profile-go]').forEach(b => b.onclick = () => {
+    const k = b.dataset.profileGo;
+    if (k === 'profile') $('#profileSection').scrollIntoView({ behavior: 'smooth' });
+    else if (k === 'pets') $('#petGarden').scrollIntoView({ behavior: 'smooth' });
+    else if (k === 'gear') { if (window.MetaUI) MetaUI.open('bag'); }
+    else if (k === 'jutsu' || k === 'talent') { renderSkillTree(); show('skills'); }
+    else if (k === 'option') $('#settingsPanel').classList.toggle('hidden');
+  });
+}
+
+
+let missionRoomTab = 'story';
+let missionRoomPage = 0;
+function renderMissionRoom() {
+  const box = $('#missionRoomBody'); if (!box) return;
+  const ar = lang === 'ar';
+  const dailyMission = SOLO_MISSIONS[new Date().getDate() % SOLO_MISSIONS.length];
+  const gradeOf = m => m.stage <= 2 ? 'C' : m.stage <= 4 ? 'B' : 'A';
+  const gradeLevel = { C: 1, B: 3, A: 5 };
+  let missions = [];
+  if (missionRoomTab === 'story') missions = STORY_CHAPTERS.map(ch => { const m = SOLO_MISSIONS.find(x => x.id === ch.mission); return { ...m, title: ar ? ch.title : ch.titleEn, locked: ch.n > (profile.storyChapter || 1), lockText: ar ? 'أكمل الفصل السابق' : 'Finish previous chapter', chapter: ch.n }; });
+  else if (missionRoomTab === 'daily') missions = [{ ...dailyMission, title: (ar ? 'المهمة اليومية: ' : 'Daily: ') + (ar ? dailyMission.name : dailyMission.nameEn) }];
+  else if (missionRoomTab === 'training') missions = [{ stage: 0, id: 'training', name: 'دمية التدريب', nameEn: 'Training Dummy', icon: '🎯', art: 'scout', level: 1, xp: 30, gold: 40, title: ar ? 'تدريب الأكاديمية TP' : 'Academy TP Training' }];
+  else if (missionRoomTab === 'special') missions = [{ ...SOLO_MISSIONS[5], title: ar ? 'حدث خاص: ملك الظلال' : 'Special Event: Shadow King' }, { ...dailyMission, title: ar ? 'حدث ضوء القمر اليومي' : 'Moonlight Daily Event' }];
+  else missions = SOLO_MISSIONS.filter(m => gradeOf(m) === missionRoomTab).map(m => ({ ...m, title: (ar ? 'درجة ' : 'Grade ') + missionRoomTab + ': ' + (ar ? m.name : m.nameEn), locked: profile.level < gradeLevel[missionRoomTab], lockText: (ar ? 'يفتح مستوى ' : 'Unlocks Lv') + gradeLevel[missionRoomTab] }));
+  const pageSize = 4;
+  const pages = Math.max(1, Math.ceil(missions.length / pageSize));
+  missionRoomPage = Math.min(missionRoomPage, pages - 1);
+  const pageMissions = missions.slice(missionRoomPage * pageSize, missionRoomPage * pageSize + pageSize);
+  const tabs = [['story','📖 '+(ar?'القصة':'Story')],['daily','🌅 '+(ar?'يومية':'Daily')],['special','🎉 '+(ar?'أحداث خاصة':'Special')],['training','🎯 '+(ar?'تدريب TP':'TP Training')],['C','📜 C'],['B','📜 B'],['A','📜 A']];
+  box.innerHTML = `
+    <div class="recruit-slots">
+      <div class="recruit-slot filled"><img src="${CUT[profile.gender === 'female' ? 'female' : 'male']}" alt=""><span>${escapeHtml(profile.name || (ar ? 'أنت' : 'You'))}</span><small>${ar ? 'القائد' : 'Leader'}</small></div>
+      <button class="recruit-slot ${profile.soloCompanion ? 'filled' : ''}" id="recruitCompanion">${profile.soloCompanion ? `<img src="${ART[profile.soloCompanionId]}" alt="">` : '<span class="plus">+</span>'}<span>${ar ? 'استقطاب رفيق' : 'Recruit companion'}</span><small>${profile.soloCompanion ? (ar ? 'اختياري — مفعّل' : 'Optional — on') : (ar ? 'اختياري — مطفأ' : 'Optional — off')}</small></button>
+      <button class="recruit-slot ${profile.soloPet ? 'filled' : ''}" id="recruitPet" ${profile.level < 5 ? 'disabled' : ''}>${profile.soloPet ? `<img src="${CUT['pet' + petStageOf(petLevelOf(profile.petXp))]}" alt="">` : '<span class="plus">+</span>'}<span>🦊 ${ar ? 'استقطاب لوما' : 'Recruit Luma'}</span><small>${profile.level < 5 ? '🔒 Lv5' : profile.soloPet ? (ar ? 'اختياري — مفعّل' : 'Optional — on') : (ar ? 'اختياري — مطفأ' : 'Optional — off')}</small></button>
+      <button class="recruit-slot" id="recruitFriend"><span class="plus">🌐</span><span>${ar ? 'صديق أونلاين' : 'Online friend'}</span><small>${ar ? 'اختياري تمامًا' : 'Fully optional'}</small></button>
+    </div>
+    <div class="mission-tabs">${tabs.map(([id,label]) => `<button class="pick ${missionRoomTab === id ? 'selected' : ''}" data-mission-tab="${id}">${label}</button>`).join('')}</div>
+    <div class="mission-scroll-list">${pageMissions.map(m => `<div class="mission-scroll ${m.locked ? 'locked' : ''}">
+      <img src="${CUT[m.art]}" alt=""><div><strong>${m.icon} ${m.title}</strong>
+      <p>${ar ? 'مستوى مقترح' : 'Suggested Lv'} ${m.level} • ⭐ ${m.xp} XP • 🪙 ${m.gold} ${ar ? 'ذهب' : 'gold'} ${m.locked ? '• 🔒 ' + m.lockText : ''}</p></div>
+      <button class="big ${m.locked ? 'ghost' : 'primary'}" data-room-mission="${m.id}" data-room-chapter="${m.chapter || ''}" ${m.locked || !progressionUnlocked() ? 'disabled' : ''}>${m.locked ? '🔒' : '⚔️ ' + (ar ? 'ابدأ' : 'Start')}</button>
+    </div>`).join('')}</div>
+    <div class="actions"><button class="big ghost" id="missionPrev" ${missionRoomPage <= 0 ? 'disabled' : ''}>◀ ${ar ? 'السابق' : 'Prev'}</button><span>${missionRoomPage + 1}/${pages}</span><button class="big ghost" id="missionNext" ${missionRoomPage >= pages - 1 ? 'disabled' : ''}>${ar ? 'التالي' : 'Next'} ▶</button>
+    <button class="big coop" id="missionWorldBtn">🗺️ ${ar ? 'العالم والمهام اليومية' : 'World & quests'}</button></div>`;
+  box.querySelectorAll('[data-mission-tab]').forEach(b => b.onclick = () => { missionRoomTab = b.dataset.missionTab; missionRoomPage = 0; renderMissionRoom(); });
+  const prev = $('#missionPrev'); if (prev) prev.onclick = () => { missionRoomPage -= 1; renderMissionRoom(); };
+  const next = $('#missionNext'); if (next) next.onclick = () => { missionRoomPage += 1; renderMissionRoom(); };
+  box.querySelectorAll('[data-room-mission]').forEach(b => b.onclick = () => {
+    const id = b.dataset.roomMission;
+    if (b.dataset.roomChapter) { openStoryDialogue(Number(b.dataset.roomChapter)); $('#storySection').scrollIntoView({ behavior: 'smooth' }); return; }
+    if (id === 'training') { profile.tutorialDone = false; profile.tutorialStep = 0; }
+    profile.soloMission = id; saveProfile();
+    const mission = SOLO_MISSIONS.find(m => m.id === id);
+    createRoom('solo', mission ? mission.stage : 0, { missionId: id });
+  });
+  $('#recruitCompanion').onclick = () => { profile.soloCompanion = !profile.soloCompanion; if (profile.soloCompanion) profile.soloPet = false; saveProfile(); renderMissionRoom(); renderSolo(); };
+  const petBtn = $('#recruitPet'); if (petBtn) petBtn.onclick = () => { profile.soloPet = !profile.soloPet; if (profile.soloPet) profile.soloCompanion = false; saveProfile(); renderMissionRoom(); renderSolo(); renderPetGarden(); };
+  $('#recruitFriend').onclick = () => $('#createCoopBtn').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  $('#missionWorldBtn').onclick = () => { if (window.MetaUI) MetaUI.open('world'); };
+}
+
+
+function applyProgressionLocks() {
+  const unlocked = progressionUnlocked();
+  const ar = lang === 'ar';
+  const lockedKeys = ['solo', 'world', 'arena', 'online', 'clan'];
+  document.querySelectorAll('[data-lobby]').forEach(el => {
+    const locked = !unlocked && lockedKeys.includes(el.dataset.lobby);
+    el.classList.toggle('locked-building', locked);
+    el.title = locked ? (ar ? '🔒 أكمل تدريب الأكاديمية أولًا' : '🔒 Complete academy training first') : '';
+    let badge = el.querySelector('.lock-badge');
+    if (locked && !badge) { badge = document.createElement('span'); badge.className = 'lock-badge'; badge.textContent = '🔒'; el.appendChild(badge); }
+    if (!locked && badge) badge.remove();
+  });
+  ['createArenaBtn', 'createCoopBtn'].forEach(id => {
+    const btn = document.getElementById(id);
+    if (btn) { btn.disabled = !unlocked; btn.title = unlocked ? '' : (ar ? 'يفتح بعد تدريب الأكاديمية' : 'Unlocks after academy training'); }
+  });
+  const noteId = 'progressionLockNote';
+  let note = document.getElementById(noteId);
+  if (!unlocked && !note) {
+    note = document.createElement('div'); note.id = noteId; note.className = 'progression-lock-note';
+    const training = $('#trainingSection'); if (training) training.prepend(note);
+  }
+  if (note) {
+    note.classList.toggle('hidden', unlocked);
+    note.innerHTML = unlocked ? '' : `🔒 <strong>${ar ? 'ابدأ بتدريب الأكاديمية' : 'Start with academy training'}</strong> — ${ar ? 'بعده تُفتح القصة والمهام والأرينا والأونلاين والعشيرة بحرية كاملة. يمكنك تخطي التدريب إن كنت خبيرًا.' : 'then story, missions, arena, online and clan unlock with full freedom. Experienced players may skip training.'}`;
+  }
 }
 
 function init() {
@@ -857,7 +1177,7 @@ function init() {
   $('#skillsBackBtn').onclick = () => show(state ? (state.phase === 'lobby' ? 'room' : 'battle') : 'home');
   $('#readyBtn').onclick = () => { AudioFX.ensure(); AudioFX.sfx('tap'); const me = myPlayer(); send({ type: 'ready', ready: !(me && me.ready) }); };
   $('#leaveBtn').onclick = leaveRoom;
-  $('#backHomeBtn').onclick = leaveRoom;
+  $('#backHomeBtn').onclick = leaveRoom; const vb = $('#battleVillageBtn'); if (vb) vb.onclick = leaveRoom;
   $('#rematchBtn').onclick = () => { AudioFX.sfx('tap'); send({ type: 'rematch' }); toast('🔁 ...'); };
   $('#copyInviteBtn').onclick = async () => {
     try { await navigator.clipboard.writeText(inviteLink()); toast(lang === 'ar' ? '🔗 تم نسخ رابط الدعوة!' : '🔗 Invite link copied!'); }
@@ -876,12 +1196,15 @@ function init() {
   document.querySelectorAll('[data-lobby]').forEach(card => card.onclick = () => {
     AudioFX.ensure(); AudioFX.sfx('tap');
     const k = card.dataset.lobby;
+    if (!progressionUnlocked() && ['solo','world','arena','online','clan'].includes(k)) { toast(lang === 'ar' ? '🔒 أكمل تدريب الأكاديمية أولًا — أو تخطَّه إن كنت خبيرًا.' : '🔒 Complete academy training first — or skip it if experienced.'); scrollTo('#trainingSection'); return; }
     const scrollTo = sel => { const el = $(sel); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
-    if (k === 'solo') scrollTo('#soloActions');
+    if (k === 'solo') scrollTo('#storySection');
+    else if (k === 'summons') scrollTo('#petGarden');
+    else if (k === 'world') scrollTo('#missionRoom');
     else if (k === 'online') scrollTo('#createCoopBtn');
     else if (k === 'arena') $('#createArenaBtn').click();
     else if (k === 'team') scrollTo('#companionGrid');
-    else if (k === 'skills') $('#skillTreeBtn').click();
+    else if (k === 'skills') scrollTo('#trainingSection');
     else if (k === 'settings') $('#settingsPanel').classList.toggle('hidden');
     else if (window.MetaUI) MetaUI.open(k);
   });
@@ -899,6 +1222,6 @@ function leaveRoom() {
   send({ type: 'leave' });
   sessionStorage.removeItem('ninja-online-session');
   state = null; myId = null; selectedTarget = null; selectedAlly = null;
-  render();
+  render(); renderStory(); renderPetGarden(); renderTraining(); renderProfile(); renderMissionRoom(); applyProgressionLocks(); renderSolo();
 }
 document.addEventListener('DOMContentLoaded', init);
