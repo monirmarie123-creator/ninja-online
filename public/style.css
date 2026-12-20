@@ -741,3 +741,53 @@ button:disabled{cursor:not-allowed}
 #townMap.festival .town-bg{filter:saturate(1.25) brightness(1.05)}
 #sideRail{position:absolute;top:96px;inset-inline-end:8px;z-index:6;display:flex;flex-direction:column;gap:8px}
 #sideRail button{width:46px;height:46px;border-radius:50%;border:2px solid #ffd60a;background:rgba(20,16,60,.82);font-size:21px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.45)}
+
+/* --- painted arenas + smaller fighters + pose-fx variants (2026-12-20c) --- */
+/* Painted backgrounds replace CSS-filter treatments for temple/rocky/festival */
+#stage[data-arena="temple"] .arena-bg,#stage[data-arena="rocky"] .arena-bg,#stage[data-arena="festival"] .arena-bg{filter:none}
+#stage[data-arena="temple"]::before,#stage[data-arena="rocky"]::before,#stage[data-arena="festival"]::before{content:"";background:none}
+/* Reference-scale fighters: smaller vs arena, more open space between teams */
+.fighter{width:min(calc(clamp(66px,12.5vw,128px)*var(--fs,1)),20vw)}
+.fighter-img{max-height:36dvh}
+.fighter .fname{font-size:11px}
+.fighter .stat-row .bar{min-width:44px}
+@media (orientation:portrait){
+  .fighter{width:min(calc(clamp(46px,14vw,82px)*var(--fs,1)),21vw)}
+  .fighter-img{max-height:26dvh}
+}
+@media (orientation:landscape) and (max-height:500px){
+  .fighter{width:calc(clamp(58px,11vw,104px)*var(--fs,1))}
+  .fighter-img{max-height:42dvh}
+}
+/* Pose variants for companions/enemies/pet (cutout transforms + effects;
+   heroes keep their real frame sheets). Direction-aware via .enemy. */
+.fighter.pose-fx .art{transform-origin:50% 92%}
+.fighter.pose-fx.state-run .art{animation:poseRun .34s ease-in-out infinite}
+.fighter.pose-fx.enemy.state-run .art{animation:poseRunE .34s ease-in-out infinite}
+@keyframes poseRun{0%,100%{transform:translateY(0) rotate(7deg) skewX(-4deg)}50%{transform:translateY(-7%) rotate(10deg) skewX(-7deg)}}
+@keyframes poseRunE{0%,100%{transform:translateY(0) rotate(-7deg) skewX(4deg)}50%{transform:translateY(-7%) rotate(-10deg) skewX(7deg)}}
+.fighter.pose-fx.state-punch .art{animation:posePunch .3s ease-out}
+.fighter.pose-fx.enemy.state-punch .art{animation:posePunchE .3s ease-out}
+@keyframes posePunch{0%{transform:translateX(-6%) rotate(-4deg)}45%{transform:translateX(16%) rotate(9deg) scale(1.05)}100%{transform:translateX(0) rotate(0)}}
+@keyframes posePunchE{0%{transform:translateX(6%) rotate(4deg)}45%{transform:translateX(-16%) rotate(-9deg) scale(1.05)}100%{transform:translateX(0) rotate(0)}}
+.fighter.pose-fx.state-kick .art{animation:poseKick .34s ease-out}
+.fighter.pose-fx.enemy.state-kick .art{animation:poseKickE .34s ease-out}
+@keyframes poseKick{0%{transform:rotate(0)}40%{transform:translate(10%,-9%) rotate(-16deg) scale(1.06)}100%{transform:rotate(0)}}
+@keyframes poseKickE{0%{transform:rotate(0)}40%{transform:translate(-10%,-9%) rotate(16deg) scale(1.06)}100%{transform:rotate(0)}}
+.fighter.pose-fx.state-hurt .art{animation:poseHurt .36s ease-out}
+.fighter.pose-fx.enemy.state-hurt .art{animation:poseHurtE .36s ease-out}
+.fighter.pose-fx.state-hurt .fighter-img{filter:brightness(2.1) saturate(.4) drop-shadow(0 0 14px rgba(255,60,60,.95))}
+@keyframes poseHurt{0%{transform:translateX(0) rotate(0)}35%{transform:translateX(-13%) rotate(-11deg)}70%{transform:translateX(-5%) rotate(-4deg)}100%{transform:translateX(0) rotate(0)}}
+@keyframes poseHurtE{0%{transform:translateX(0) rotate(0)}35%{transform:translateX(13%) rotate(11deg)}70%{transform:translateX(5%) rotate(4deg)}100%{transform:translateX(0) rotate(0)}}
+.fighter.pose-fx.state-cast .art,.fighter.pose-fx.state-charge .art{animation:poseCast .5s ease-in-out infinite}
+.fighter.pose-fx.state-cast .fighter-img,.fighter.pose-fx.state-charge .fighter-img{filter:drop-shadow(0 0 18px rgba(76,201,240,.95)) brightness(1.18)}
+@keyframes poseCast{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-5%) scale(1.045)}}
+.fighter.pose-fx.state-defend .art{animation:poseDefend .45s ease-out}
+.fighter.pose-fx.state-defend .fighter-img{filter:drop-shadow(0 0 16px rgba(126,232,250,.95))}
+@keyframes poseDefend{0%{transform:scale(1)}40%,100%{transform:scale(.93,.88) translateY(3%)}}
+.fighter.pose-fx.state-dodge .art{animation:poseDodge .38s ease-out}
+.fighter.pose-fx.enemy.state-dodge .art{animation:poseDodgeE .38s ease-out}
+@keyframes poseDodge{0%{transform:translate(0,0)}45%{transform:translate(-24%,-16%) rotate(-13deg)}100%{transform:translate(0,0)}}
+@keyframes poseDodgeE{0%{transform:translate(0,0)}45%{transform:translate(24%,-16%) rotate(13deg)}100%{transform:translate(0,0)}}
+.fighter.pose-fx.state-victory .art{animation:poseVictory .55s ease-in-out infinite}
+@keyframes poseVictory{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-11%) rotate(2deg)}}

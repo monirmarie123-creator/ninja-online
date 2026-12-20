@@ -190,3 +190,10 @@
 - Seasonal festival village: lantern decorations + side event rail (events/redeem/hunting/festival toggle, persisted).
 - Tests: 77 checks passed incl. advantage cycle, hunting ladder, live double-boss spawn, arena mapping.
 - Partial: arenas are CSS treatments of existing art (no new backgrounds generated, usage-limited); auto battle is simple heuristic; no live iPhone QA.
+
+## تحديث 2026-12-20c — ساحات مرسومة + مقاتلون أصغر + وضعيات
+- 3 خلفيات ساحة مرسومة أصلية جديدة (أنميشن ملوّن): بوابة معبد نهارًا `arena-temple.webp`، صخور وقت الغروب `arena-rocky.webp`، مهرجان ليلي بفوانيس `arena-festival.webp` (1280×720). تُربط بالمهمة عبر `ARENA_BY_MISSION`/`ARENA_ART` وتُبدَّل في `renderBattle`؛ العشب/الدوجو يبقيان على `arena-bg.webp`. أُلغيت معالجات الفلاتر/الإيموجي للساحات الثلاث.
+- المقاتلون أصغر قياسًا للساحة مثل المرجع (66–128px، بورتريه 46–82px) مع تباعد أوسع بين الفريقين؛ الزعماء الأسطوريون أكبر نسبيًا (×1.95) فيبرز حجمهم.
+- وضعيات للرفقاء/الأعداء/الحيوان: متغيرات حركة CSS على القصاصات (`pose-fx`): ركض مائل نابض، لكمة اندفاع، ركلة دوران، إصابة ارتداد+وميض أحمر، إلقاء/شحن توهج، دفاع انكماش، مراوغة قفزة جانبية، نصر قفز — واعية بالاتجاه للعدو. الأبطال يحتفظون بإطاراتهم الحقيقية.
+- بصراحة: ليست أوراق إطارات مرسومة لكل شخصية؛ هي تحويلات/تأثيرات على قصاصات فريدة. الحفظ الدائم ما زال يحتاج ربط قاعدة بيانات بحساب المستخدم (لم يُفعَّل).
+- الاختبارات: كلها ناجحة بما فيها فحصان جديدان (خلفيات مرسومة + مقاتلون أصغر/وضعيات).
