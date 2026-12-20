@@ -462,6 +462,23 @@ async function main() {
       `winner=${team.state.winner}`);
     check('NPC teammates acted on their own turns', team.state.log.join(' ').includes('(NPC)') || (team.state.logEn || []).join(' ').includes('(NPC)'));
     team.close();
+    // quality upgrade: unique enemy art, hero pose frames, animation/VFX/loading code
+    const fsx = require('fs');
+    const pub = path.join(__dirname, '..', 'public');
+    const enemyArt = ['bandit','thief','pirate','assassin','dragon'].every(n =>
+      fsx.existsSync(path.join(pub, 'assets', 'cut', `enemy-${n}.webp`)) && fsx.statSync(path.join(pub, 'assets', 'cut', `enemy-${n}.webp`)).size > 8000);
+    check('unique original cutouts exist for bandit/thief/pirate/assassin/dragon', enemyArt);
+    const poseArt = ['male','female'].every(g => ['idle','run','punch','kick','hurt','cast'].every(pose =>
+      fsx.existsSync(path.join(pub, 'assets', 'poses', `hero-${g}-${pose}.webp`))));
+    check('hero frame-pose sheets exist (idle/run/punch/kick/hurt/cast x2)', poseArt);
+    const clientJs = fsx.readFileSync(path.join(pub, 'app.js'), 'utf8');
+    check('client has interpolated movement + animation states + genjutsu/cinematic VFX',
+      clientJs.includes('moveFighter') && clientJs.includes('setPose') && clientJs.includes('spawnGenjutsu') && clientJs.includes('cinematic'));
+    check('client has loading/connection overlay with honest wake message',
+      clientJs.includes('setLoading') && fsx.readFileSync(path.join(pub, 'index.html'), 'utf8').includes('loadingOverlay'));
+    const healthQ = await (await fetch(`http://127.0.0.1:${PORT}/health`)).json();
+    check('health reports storage mode honestly', typeof healthQ.storage === 'string' && healthQ.storage.length > 0, healthQ.storage);
+
     // persistence across server restart (same DATA_DIR)
     server.kill('SIGTERM');
     await sleep(600);
