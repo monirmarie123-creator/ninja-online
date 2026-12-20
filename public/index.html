@@ -69,25 +69,23 @@
   </section>
   <section id="screen-home" class="screen">
     <div class="panel wide">
-      <div id="lobbyHero">
-        <img class="lobby-bg" src="assets/key-art.webp" alt="">
-        <div class="lobby-shade"></div>
-        <img id="lobbyChar" src="assets/hero-male.webp" alt="">
-        <div class="lobby-text">
+      <div id="townMap">
+        <img class="town-bg" src="assets/town-map.webp" alt="">
+        <div class="town-shade"></div>
+        <div class="town-title">
           <h1 data-i18n="village">قرية ضوء القمر 🌙</h1>
-          <p class="sub" data-i18n="homeSub">اصنع النينجا الخاص بك، اختر رفيقين لفريقك، ثم تحدَّ صديقك أو قاتلا معًا!</p>
           <div id="lobbyProfile" class="chip"></div>
         </div>
-      </div>
-      <div id="lobbyGrid">
-        <button class="lobby-card primary-card" data-lobby="solo"><img src="assets/monster-wolf.webp" alt=""><span class="lc-icon">🗡️</span><strong data-i18n="lobbySolo">المغامرة الفردية</strong><small data-i18n="lobbySoloSub">العب وحدك ضد الوحوش — الأساس</small></button>
-        <button class="lobby-card" data-lobby="online"><img src="assets/companion-water.webp" alt=""><span class="lc-icon">🌐</span><strong data-i18n="lobbyOnline">الأونلاين مع الأصدقاء</strong><small data-i18n="lobbyOnlineSub">اختياري — ادعُ صديقك</small></button>
-        <button class="lobby-card" data-lobby="arena"><img src="assets/monster-oni.webp" alt=""><span class="lc-icon">⚔️</span><strong data-i18n="lobbyArena">الأرينا</strong><small data-i18n="lobbyArenaSub">فريق ضد فريق</small></button>
-        <button class="lobby-card" data-lobby="bag"><img src="assets/companion-earth.webp" alt=""><span class="lc-icon">🛒</span><strong data-i18n="lobbyShop">المتجر والحقيبة</strong><small data-i18n="lobbyShopSub">معدات وأدوات</small></button>
-        <button class="lobby-card" data-lobby="skills"><img src="assets/companion-fire.webp" alt=""><span class="lc-icon">🌳</span><strong data-i18n="lobbySkills">المهارات</strong><small data-i18n="lobbySkillsSub">شجرة المهارات</small></button>
-        <button class="lobby-card" data-lobby="team"><img src="assets/companion-wind.webp" alt=""><span class="lc-icon">👥</span><strong data-i18n="lobbyTeam">الفريق</strong><small data-i18n="lobbyTeamSub">اختر رفيقين</small></button>
-        <button class="lobby-card" data-lobby="world"><img src="assets/enemy-captain.webp" alt=""><span class="lc-icon">🗺️</span><strong data-i18n="lobbyQuests">المهام والعالم</strong><small data-i18n="lobbyQuestsSub">مناطق ومهام يومية</small></button>
-        <button class="lobby-card" data-lobby="settings"><img src="assets/companion-shield.webp" alt=""><span class="lc-icon">⚙️</span><strong data-i18n="settings">الإعدادات</strong><small data-i18n="lobbySettingsSub">الصوت واللغة والجودة</small></button>
+        <img id="lobbyChar" src="assets/cut/hero-male.webp" alt="">
+        <div id="weekendBanner" class="hidden">🎉 <span data-i18n="weekendEvent">حدث نهاية الأسبوع: خبرة ×2 • ذهب ×2</span></div>
+        <button class="hotspot primary-hot" data-lobby="solo" style="left:86%;top:30%"><span class="hs-icon">🗡️</span><span data-i18n="lobbySolo">المغامرة الفردية</span></button>
+        <button class="hotspot" data-lobby="arena" style="left:52%;top:60%"><span class="hs-icon">⚔️</span><span data-i18n="lobbyArena">الأرينا</span></button>
+        <button class="hotspot" data-lobby="skills" style="left:25%;top:26%"><span class="hs-icon">🏫</span><span data-i18n="lobbySkills">الأكاديمية</span></button>
+        <button class="hotspot" data-lobby="bag" style="left:24%;top:54%"><span class="hs-icon">🛒</span><span data-i18n="lobbyShop">المتجر</span></button>
+        <button class="hotspot" data-lobby="world" style="left:85%;top:56%"><span class="hs-icon">🗺️</span><span data-i18n="lobbyQuests">السوق والمهام</span></button>
+        <button class="hotspot" data-lobby="online" style="left:64%;top:24%"><span class="hs-icon">🌐</span><span data-i18n="lobbyOnline">الأونلاين</span></button>
+        <button class="hotspot" data-lobby="team" style="left:9%;top:84%"><span class="hs-icon">👥</span><span data-i18n="lobbyTeam">الفريق</span></button>
+        <button class="hotspot hs-gear" data-lobby="settings" style="left:95%;top:8%"><span class="hs-icon">⚙️</span></button>
       </div>
       <div class="create-grid">
         <div class="preview" id="charPreview"></div>
@@ -147,7 +145,7 @@
 
   <section id="screen-battle" class="screen hidden">
     <div id="stage">
-      <div class="bamboo-bg" aria-hidden="true"></div>
+      <img class="arena-bg" src="assets/arena-bg.webp" alt="" aria-hidden="true"><div class="arena-floor" aria-hidden="true"></div>
       <div id="battleTop">
         <div id="turnBanner"></div>
         <div id="turnOrderStrip"></div>

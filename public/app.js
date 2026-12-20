@@ -34,6 +34,8 @@ function artFor(f){ if(!f) return ART.scout;
   if(/commander|king|lord/i.test(n)) return ART.commander;
   if(/guard|warden/i.test(n)) return ART.guard;
   return ART.scout; }
+const CUT = {}; Object.keys(ART).forEach(k=>{ CUT[k]=ART[k].replace('assets/','assets/cut/'); });
+function cutFor(f){ const a=artFor(f); return a.replace('assets/','assets/cut/'); }
 const SEAL_NAMES = { tiger: ['نمر 🐯', 'Tiger'], dragon: ['تنين 🐉', 'Dragon'], snake: ['ثعبان 🐍', 'Snake'], bird: ['طائر 🐦', 'Bird'], ram: ['كبش 🐏', 'Ram'], horse: ['حصان 🐴', 'Horse'], monkey: ['قرد 🐵', 'Monkey'], rat: ['فأر 🐭', 'Rat'], ox: ['ثور 🐂', 'Ox'], boar: ['خنزير بري 🐗', 'Boar'] };
 let SKILLS = null; // from server state; fallback for skill tree before connecting
 const FALLBACK_SKILLS = {
@@ -83,7 +85,7 @@ const T = {
   lobbyArena:['الأرينا','Arena'], lobbyArenaSub:['فريق ضد فريق','Team vs team'], lobbyShop:['المتجر والحقيبة','Shop & Bag'], lobbyShopSub:['معدات وأدوات','Gear and items'],
   lobbySkills:['المهارات','Skills'], lobbySkillsSub:['شجرة المهارات','Skill tree'], lobbyTeam:['الفريق','Team'], lobbyTeamSub:['اختر رفيقين','Pick 2 companions'],
   lobbyQuests:['المهام والعالم','Quests & World'], lobbyQuestsSub:['مناطق ومهام يومية','Regions and daily quests'], lobbySettingsSub:['الصوت واللغة والجودة','Sound, language, quality'],
-  rotateTitle: ['دوّر هاتفك للوضع الأفقي', 'Rotate your phone to landscape'], rotateSub: ['القتال مصمم بالعرض لتجربة أقوى وأوضح.', 'Battle is designed wide for a stronger, clearer experience.'], rotateContinue: ['العب بالطول على أي حال', 'Play in portrait anyway'],
+  weekendEvent:['حدث نهاية الأسبوع: خبرة ×2 • ذهب ×2','Weekend Event: Double EXP • Double Gold'], rotateTitle: ['دوّر هاتفك للوضع الأفقي', 'Rotate your phone to landscape'], rotateSub: ['القتال مصمم بالعرض لتجربة أقوى وأوضح.', 'Battle is designed wide for a stronger, clearer experience.'], rotateContinue: ['العب بالطول على أي حال', 'Play in portrait anyway'],
 };
 const t = k => (T[k] ? T[k][lang === 'ar' ? 0 : 1] : k);
 const elName = e => lang === 'ar' ? ELEMENTS[e].name : ELEMENTS[e].nameEn;
@@ -118,7 +120,8 @@ function renderProfileChip() {
   const chip = $('#profileChip');
   chip.classList.remove('hidden');
   chip.textContent = `${ELEMENTS[profile.element].icon} ${t('level')} ${profile.level} • ⭐ ${profile.xp} • 🪙 ${profile.gold} • 🏆 ${profile.wins}`;
-  const lc = $('#lobbyChar'); if (lc) lc.src = ART[profile.gender === 'female' ? 'female' : 'male'];
+  const lc = $('#lobbyChar'); if (lc) lc.src = CUT[profile.gender === 'female' ? 'female' : 'male'];
+  const wb = $('#weekendBanner'); if (wb) { const d = new Date().getDay(); wb.classList.toggle('hidden', !(d === 5 || d === 6 || d === 0)); }
   const lp = $('#lobbyProfile'); if (lp) lp.textContent = `${profile.name || t('you')} • ${ELEMENTS[profile.element].icon} ${t('level')} ${profile.level} • ⭐ ${profile.xp} • 🪙 ${profile.gold}`;
 }
 
@@ -452,28 +455,36 @@ function renderRoom() {
   $('#roomLog').innerHTML = state.log.map(escapeHtml).join('<br>');
 }
 
-function fighterHTML(f) {
+function fighterHTML(f, idx, total, isFoe) {
   const hpPct = Math.max(0, Math.round(100 * f.hp / f.maxHp));
   const chPct = f.maxChakra ? Math.max(0, Math.round(100 * f.chakra / f.maxChakra)) : 0;
   const el = ELEMENTS[f.element] || ELEMENTS.fire;
   const statuses = (f.statuses || []).map(s => `<span title="${lang === 'ar' ? s.name : s.nameEn}">${s.icon}${s.turns}</span>`).join(' ');
-  return `<div class="fighter ${f.isEnemy || f.side !== mySide() ? 'enemy' : ''} ${f.alive ? '' : 'dead'} ${state.turnFighterId === f.id ? 'active-turn' : ''}" data-fighter="${f.id}">
-    <div class="aura" style="background:radial-gradient(circle, ${el.color}cc 0%, ${el.color}44 45%, transparent 70%)"></div>
-    <div class="art"><img class="fighter-img" src="${artFor(f)}" alt=""></div>
+  const big = /Zaroth|wolf|oni|brute/i.test(f.nameEn || '') ? 1.38 : 1;
+  const slots = total <= 1 ? [[9, 15, 1.05]]
+    : total === 2 ? [[3, 21, .92], [18, 13, 1.05]]
+    : total === 3 ? [[1, 22, .9], [14, 13, 1.06], [26, 23, .9]]
+    : [[0, 30, .76], [10, 21, .86], [21, 13, 1], [30, 25, .82], [5, 38, .68], [24, 37, .68]];
+  const sl = slots[Math.min(idx, slots.length - 1)];
+  const pos = isFoe ? `right:${sl[0]}%` : `left:${sl[0]}%`;
+  return `<div class="fighter ${isFoe ? 'enemy' : ''} ${f.alive ? '' : 'dead'} ${state.turnFighterId === f.id ? 'active-turn' : ''}" data-fighter="${f.id}" style="${pos};bottom:${sl[1]}%;--fs:${(sl[2] * big).toFixed(2)};z-index:${10 + Math.round((16 - sl[1]))}">
     <div class="plate">
       <div class="fname">${escapeHtml(fName(f))}${f.id === myId ? ' (' + t('you') + ')' : ''}${f.defending ? ' 🛡️' : ''}${f.chargeBonus ? ' 💪' : ''}${statuses ? ' <span class="status-row">' + statuses + '</span>' : ''}</div>
-      <div class="stat-row"><span class="stat-num">❤️ ${f.hp}/${f.maxHp}</span><div class="bar hp ${hpPct <= 30 ? 'low' : ''}"><i style="width:${hpPct}%"></i></div></div>
-      <div class="stat-row"><span class="stat-num">🔵 ${f.chakra}/${f.maxChakra}</span><div class="bar chakra"><i style="width:${chPct}%"></i></div></div>
+      <div class="stat-row"><div class="bar hp ${hpPct <= 30 ? 'low' : ''}"><i style="width:${hpPct}%"></i></div><span class="stat-num">${f.hp}/${f.maxHp}</span></div>
+      <div class="stat-row chakra-row"><div class="bar chakra"><i style="width:${chPct}%"></i></div><span class="stat-num">${f.chakra}/${f.maxChakra}</span></div>
     </div>
+    <div class="aura" style="background:radial-gradient(circle, ${el.color}cc 0%, ${el.color}44 45%, transparent 70%)"></div>
+    <div class="art"><img class="fighter-img" src="${cutFor(f)}" alt="" draggable="false"></div>
+    <div class="ground-shadow"></div>
+    <div class="turn-ring"></div>
   </div>`;
 }
-
 function renderBattle() {
   const side = mySide();
   const allies = state.fighters.filter(f => f.side === side);
   const foes = state.fighters.filter(f => f.side !== side);
-  $('#teamSide').innerHTML = allies.map(fighterHTML).join('');
-  $('#enemySide').innerHTML = foes.map(fighterHTML).join('');
+  $('#teamSide').innerHTML = allies.map((f,i)=>fighterHTML(f,i,allies.length,false)).join('');
+  $('#enemySide').innerHTML = foes.map((f,i)=>fighterHTML(f,i,foes.length,true)).join('');
   $('#turnOrderStrip').innerHTML = (state.turnOrder || []).map(id => {
     const f = state.fighters.find(x => x.id === id);
     if (!f) return '';
@@ -512,7 +523,7 @@ function renderBattle() {
   if (state.phase === 'finished') {
     const won = (state.mode === 'coop' || state.mode === 'solo') ? state.winner === 'players' : state.winner === myId;
     $('#finishTitle').textContent = won ? t('victory') : t('defeat');
-    const fa = $('#finishArt'); if (fa) fa.src = won ? ART[profile.gender === 'female' ? 'female' : 'male'] : ART.oni;
+    const fa = $('#finishArt'); if (fa) fa.src = won ? CUT[profile.gender === 'female' ? 'female' : 'male'] : CUT.oni;
     $('#finishRewards').textContent = state.rewards ? `${t('rewards')}: ⭐ ${state.rewards.xp} ${t('xp')} • 🪙 ${state.rewards.gold} ${t('gold')}` : '';
     overlay.classList.remove('hidden');
   } else overlay.classList.add('hidden');
@@ -600,7 +611,7 @@ async function animateEvent(ev) {
     actor.classList.add('sealing');
     const ov = $('#sealOverlay'), big = $('#sealBig'), nm = $('#sealName'), seq = $('#sealSeq'), img = $('#sealActorImg');
     const actorF = state.fighters.find(x => x.id === ev.actorId);
-    if (img) img.src = artFor(actorF);
+    if (img) img.src = cutFor(actorF);
     if (seq) seq.innerHTML = ev.seals.map(x => `<span class="seal-chip">${SEAL_NAMES[x] ? SEAL_NAMES[x][lang === 'ar' ? 0 : 1] : x}</span>`).join('');
     if (ov) ov.classList.remove('hidden');
     const chips = seq ? seq.querySelectorAll('.seal-chip') : [];
