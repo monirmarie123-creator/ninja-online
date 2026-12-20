@@ -287,6 +287,29 @@ async function main() {
     await u1.waitAccount(a => !!a.summons.owned['fox-ember'] && a.summons.equipped === 'fox-ember');
     check('summon bought + equipped', u1.account.gold === 130);
 
+    // redeem codes: grant set + summon + currency once, reject repeats/invalid
+    u1.send({ type: 'meta', action: 'redeem_code', code: ' moonlight2026 ' });
+    await u1.waitAccount(a => (a.redeemedCodes || []).includes('MOONLIGHT2026'));
+    check('redeem code grants Moonfang set + owl summon + gold/gems',
+      u1.account.gold === 630 && u1.account.gems === 50
+      && ['blade-moonfang', 'armor-moonfang', 'amulet-moonfang'].every(id => u1.account.inventory.some(i => i.itemId === id))
+      && !!u1.account.summons.owned['owl-moonlight'], 'gold=' + u1.account.gold);
+    const errR = u1.errors.length;
+    u1.send({ type: 'meta', action: 'redeem_code', code: 'MOONLIGHT2026' });
+    await sleep(250);
+    check('redeem code cannot be reused on same account', u1.errors.length > errR && u1.account.gold === 630);
+    const errR2 = u1.errors.length;
+    u1.send({ type: 'meta', action: 'redeem_code', code: 'NOT-A-CODE' });
+    await sleep(250);
+    check('invalid redeem code rejected', u1.errors.length > errR2 && u1.account.gold === 630);
+    // guest codes apply on registration
+    const u4 = new Client('U4'); await u4.connect();
+    u4.send({ type: 'auth_register', username: 'guest' + suffix, password: 'secret789', guestCodes: ['SHINOBI-START', 'BOGUS'], character: { name: 'ضيف', gender: 'male', element: 'earth', color: '#333333', team: ['kaito', 'yuna'] } });
+    await u4.waitAccount(a => a.username === 'guest' + suffix);
+    check('guest redeem code applied on registration', u4.account.gold === 600 && (u4.account.redeemedCodes || []).includes('SHINOBI-START')
+      && u4.account.inventory.some(i => i.itemId === 'potion-hp' && i.qty >= 6), 'gold=' + u4.account.gold);
+    u4.close();
+
     // friends + clan + DM
     u1.send({ type: 'meta', action: 'friend_request', targetId: u2id });
     await u2.waitAccount(a => a.requestsIn.length === 1);
@@ -383,7 +406,7 @@ async function main() {
       const u3 = new Client('U3'); await u3.connect();
       u3.send({ type: 'auth_login', username: 'monir' + suffix, password: 'secret123' });
       await u3.waitAccount(a => a.username === 'monir' + suffix);
-      check('account persists across server restart (JSON DB)', u3.account.gold === goldPersist && !!u3.account.summons.owned['fox-ember'],
+      check('account persists across server restart (JSON DB)', u3.account.gold === goldPersist && !!u3.account.summons.owned['fox-ember'] && (u3.account.redeemedCodes || []).includes('MOONLIGHT2026') && !!u3.account.summons.owned['owl-moonlight'],
         `gold ${u3.account.gold} vs ${goldPersist}`);
       u3.close();
     } finally { server2.kill('SIGTERM'); }
