@@ -352,6 +352,25 @@ async function main() {
     u1.close(); u2.close();
     await sleep(400);
 
+
+    // solo adventure: guest, no login/friends, team vs AI to completion
+    const solo = new Client('Solo'); await solo.connect();
+    solo.send({ type: 'create_room', mode: 'solo', stage: 1, player: { name: 'SoloHero', gender: 'female', element: 'fire', color: '#e63946', level: 5, team: ['yuna', 'goro'] } });
+    await solo.waitState(s => s.mode === 'solo' && s.phase === 'battle' && s.fighters.length === 6);
+    check('solo battle starts immediately for 1 guest player', solo.state.players.length === 1 && solo.state.phase === 'battle');
+    for (let i = 0; i < 120 && solo.state.phase === 'battle'; i++) {
+      const st = solo.state;
+      if (st.turnOwnerId !== solo.playerId) { await sleep(30); continue; }
+      const foes = st.fighters.filter(f => f.alive && f.side === 'enemies').sort((a,b)=>a.hp-b.hp);
+      const beforeSeq = st.lastEvent ? st.lastEvent.seq : 0;
+      solo.send({ type: 'action', action: { type: 'attack', targetId: foes[0].id } });
+      await solo.waitState(s => s.phase === 'finished' || (s.lastEvent && s.lastEvent.seq > beforeSeq));
+      await sleep(5);
+    }
+    check('solo battle completed vs AI with rewards', solo.state.phase === 'finished' && solo.state.winner === 'players' && solo.state.rewards.xp === 60,
+      `winner=${solo.state.winner} rewards=${JSON.stringify(solo.state.rewards)}`);
+    solo.close();
+
     // persistence across server restart (same DATA_DIR)
     server.kill('SIGTERM');
     await sleep(600);
