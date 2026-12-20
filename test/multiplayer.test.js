@@ -376,24 +376,42 @@ async function main() {
     await sleep(400);
 
 
-    // solo adventure: guest, no login/friends, team vs AI to completion
+    // solo adventure: free mission choice, default true 1v1, no forced team
     const solo = new Client('Solo'); await solo.connect();
-    solo.send({ type: 'create_room', mode: 'solo', stage: 1, player: { name: 'SoloHero', gender: 'female', element: 'fire', color: '#e63946', level: 5, team: ['yuna', 'goro'] } });
-    await solo.waitState(s => s.mode === 'solo' && s.phase === 'battle' && s.fighters.length === 6);
-    check('solo battle starts immediately for 1 guest player', solo.state.players.length === 1 && solo.state.phase === 'battle');
+    solo.send({ type: 'create_room', mode: 'solo', stage: 1, missionId: 'scout', difficulty: 'normal', player: { name: 'SoloHero', gender: 'female', element: 'fire', color: '#e63946', level: 5, team: ['yuna', 'goro'], loadout: ['fire1'], soloCompanion: false, petEnabled: false } });
+    await solo.waitState(s => s.mode === 'solo' && s.phase === 'battle' && s.fighters.length === 2);
+    check('solo defaults to true 1v1 (player alone vs one enemy)', solo.state.players.length === 1 && solo.state.fighters.filter(f => f.side === 'players').length === 1 && solo.state.fighters.filter(f => f.side === 'enemies').length === 1);
+    check('solo loadout/difficulty/mission are honored', solo.state.missionId === 'scout' && solo.state.difficulty === 'normal' && solo.state.players[0].loadout.includes('fire1'));
     for (let i = 0; i < 120 && solo.state.phase === 'battle'; i++) {
       const st = solo.state;
       if (st.turnOwnerId !== solo.playerId) { await sleep(30); continue; }
-      const foes = st.fighters.filter(f => f.alive && f.side === 'enemies').sort((a,b)=>a.hp-b.hp);
+      const foe = st.fighters.find(f => f.alive && f.side === 'enemies');
       const beforeSeq = st.lastEvent ? st.lastEvent.seq : 0;
-      solo.send({ type: 'action', action: { type: 'attack', targetId: foes[0].id } });
+      solo.send({ type: 'action', action: { type: i === 0 ? 'skip' : 'attack', targetId: foe.id } });
       await solo.waitState(s => s.phase === 'finished' || (s.lastEvent && s.lastEvent.seq > beforeSeq));
       await sleep(5);
     }
-    check('solo battle completed vs AI with rewards', solo.state.phase === 'finished' && solo.state.winner === 'players' && (solo.state.rewards.xp === 60 || solo.state.rewards.xp === 120),
+    check('solo 1v1 battle completed with mission rewards', solo.state.phase === 'finished' && solo.state.winner === 'players' && (solo.state.rewards.xp === 45 || solo.state.rewards.xp === 90),
       `winner=${solo.state.winner} rewards=${JSON.stringify(solo.state.rewards)}`);
     solo.close();
 
+    // optional pet (level 5+) + flee/return to village
+    const petSolo = new Client('PetSolo'); await petSolo.connect();
+    petSolo.send({ type: 'create_room', mode: 'solo', stage: 6, missionId: 'zaroth', difficulty: 'easy', player: { name: 'PetHero', gender: 'male', element: 'wind', color: '#06d6a0', level: 6, team: ['kaito', 'yuna'], soloCompanion: false, petEnabled: true, petLevel: 6 } });
+    await petSolo.waitState(s => s.mode === 'solo' && s.phase === 'battle' && s.fighters.length === 3);
+    check('optional pet joins solo as player+pet vs one boss', petSolo.state.fighters.some(f => f.isPet && f.petStage === 2) && petSolo.state.fighters.filter(f => f.side === 'enemies').length === 1);
+    for (let i = 0; i < 40 && petSolo.state.phase === 'battle' && petSolo.state.turnOwnerId !== petSolo.playerId; i++) await sleep(30);
+    petSolo.send({ type: 'action', action: { type: 'flee' } });
+    await petSolo.waitState(s => s.phase === 'finished' && s.winner === 'fled');
+    check('solo flee returns safely with fled result', petSolo.state.winner === 'fled' && petSolo.state.rewards.fled === true);
+    petSolo.close();
+
+    // beginner training dummy is selectable/replayable
+    const training = new Client('Training'); await training.connect();
+    training.send({ type: 'create_room', mode: 'solo', stage: 0, missionId: 'training', difficulty: 'easy', player: { name: 'Trainee', gender: 'male', element: 'fire', color: '#e63946', level: 1, team: ['kaito', 'yuna'] } });
+    await training.waitState(s => s.missionId === 'training' && s.phase === 'battle' && s.fighters.length === 2);
+    check('academy training dummy battle starts 1v1', training.state.fighters[1].nameEn === 'Training Dummy');
+    training.close();
     // persistence across server restart (same DATA_DIR)
     server.kill('SIGTERM');
     await sleep(600);
