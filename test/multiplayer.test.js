@@ -411,7 +411,57 @@ async function main() {
     training.send({ type: 'create_room', mode: 'solo', stage: 0, missionId: 'training', difficulty: 'easy', player: { name: 'Trainee', gender: 'male', element: 'fire', color: '#e63946', level: 1, team: ['kaito', 'yuna'] } });
     await training.waitState(s => s.missionId === 'training' && s.phase === 'battle' && s.fighters.length === 2);
     check('academy training dummy battle starts 1v1', training.state.fighters[1].nameEn === 'Training Dummy');
+    // dummy is static: it never damages the player on its turn
+    const hpBefore = training.state.fighters.find(f => f.isMain).hp;
+    for (let i = 0; i < 40 && training.state.turnOwnerId !== training.playerId; i++) await sleep(30);
+    training.send({ type: 'action', action: { type: 'skip' } });
+    await training.waitState(s => s.turnOwnerId === training.playerId && s.events.concat([s.lastEvent]).some(e => e && e.dummy));
+    check('training dummy is a static target (no counterattack)', training.state.fighters.find(f => f.isMain).hp === hpBefore && training.state.fighters[1].kind === 'dummy');
     training.close();
+
+    // teacher stage: fights back gently / encourages, never a dummy
+    const teacher = new Client('Teacher'); await teacher.connect();
+    teacher.send({ type: 'create_room', mode: 'solo', stage: 0, missionId: 'teacher', difficulty: 'easy', player: { name: 'Student', gender: 'male', element: 'fire', color: '#e63946', level: 2, team: ['kaito', 'yuna'] } });
+    await teacher.waitState(s => s.missionId === 'teacher' && s.phase === 'battle' && s.fighters.length === 2);
+    check('teacher training stage starts vs Teacher Renji', teacher.state.fighters[1].nameEn === 'Teacher Renji' && teacher.state.fighters[1].kind === 'teacher');
+    for (let i = 0; i < 40 && teacher.state.turnOwnerId !== teacher.playerId; i++) await sleep(30);
+    const teacherSeq = teacher.state.lastEvent ? teacher.state.lastEvent.seq : 0;
+    teacher.send({ type: 'action', action: { type: 'skip' } });
+    await teacher.waitState(s => s.turnOwnerId === teacher.playerId && s.lastEvent && s.lastEvent.seq > teacherSeq);
+    check('teacher acts on his turn (gentle strike/encouragement)', teacher.state.log.join(' ').includes('المعلم') || (teacher.state.logEn || []).join(' ').includes('Teacher'));
+    teacher.close();
+
+    // story diversity missions exist server-side
+    const storyIds = (teacher.state.soloMissions || []).map(m => m.id);
+    check('story enemies include bandits/thieves/pirates/assassins/legendary dragon',
+      ['bandit','thief','pirate','assassin','dragon'].every(id => storyIds.includes(id)), storyIds.join(','));
+
+    // offline NPC team: random teammates + NPC enemy team, no second human
+    const team = new Client('NpcTeam'); await team.connect();
+    team.send({ type: 'create_room', mode: 'team', stage: 1, player: { name: 'TeamHero', gender: 'female', element: 'water', color: '#4361ee', level: 6, team: ['kaito', 'yuna'] } });
+    await team.waitState(s => s.mode === 'team' && s.phase === 'battle' && s.fighters.length === 6);
+    const allies = team.state.fighters.filter(f => f.side === 'players');
+    const foes = team.state.fighters.filter(f => f.side === 'enemies');
+    check('offline team is 3v3 with 2 random NPC teammates and 3 NPC enemies',
+      team.state.players.length === 1 && allies.length === 3 && foes.length === 3 &&
+      allies.filter(f => f.isNpc).length === 2 && new Set(allies.filter(f => f.isNpc).map(f => f.nameEn)).size === 2 &&
+      Array.isArray(team.state.npcTeam) && team.state.npcTeam.length === 2,
+      JSON.stringify({ npcTeam: team.state.npcTeam, allies: allies.map(f => f.nameEn), foes: foes.map(f => f.nameEn) }));
+    // play until an NPC teammate has acted or battle ends, then flee offline
+    for (let i = 0; i < 160 && team.state.phase === 'battle'; i++) {
+      const st = team.state;
+      if (st.turnOwnerId !== team.playerId) { await sleep(25); continue; }
+      const foe = st.fighters.find(f => f.alive && f.side === 'enemies');
+      const beforeSeq = st.lastEvent ? st.lastEvent.seq : 0;
+      team.send({ type: 'action', action: i > 6 ? { type: 'flee' } : { type: 'attack', targetId: foe.id } });
+      await team.waitState(s => s.phase === 'finished' || (s.lastEvent && s.lastEvent.seq > beforeSeq));
+      await sleep(5);
+    }
+    check('offline NPC team battle progresses and can flee safely',
+      team.state.phase === 'finished' && (team.state.winner === 'fled' || team.state.winner === 'players' || team.state.winner === 'enemies'),
+      `winner=${team.state.winner}`);
+    check('NPC teammates acted on their own turns', team.state.log.join(' ').includes('(NPC)') || (team.state.logEn || []).join(' ').includes('(NPC)'));
+    team.close();
     // persistence across server restart (same DATA_DIR)
     server.kill('SIGTERM');
     await sleep(600);
