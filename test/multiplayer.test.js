@@ -476,6 +476,35 @@ async function main() {
       clientJs.includes('moveFighter') && clientJs.includes('setPose') && clientJs.includes('spawnGenjutsu') && clientJs.includes('cinematic'));
     check('client has loading/connection overlay with honest wake message',
       clientJs.includes('setLoading') && fsx.readFileSync(path.join(pub, 'index.html'), 'utf8').includes('loadingOverlay'));
+    // reference-video update checks
+    const srv = require('../server.js');
+    check('element advantage cycle fire>wind>lightning>earth>water>fire',
+      srv.elementAdvantage('fire','wind').kind === 'super' && srv.elementAdvantage('wind','fire').kind === 'resisted' &&
+      srv.elementAdvantage('water','fire').mul === 1.2 && srv.elementAdvantage('earth','water').kind === 'super' &&
+      srv.elementAdvantage('fire','fire').kind === null);
+    check('hunting house ladder + double boss missions exist',
+      ['hunt-wolf','hunt-oni','hunt-dragon','hunt-duo'].every(id => srv.SOLO_MISSIONS.some(m => m.id === id && m.hunt)) &&
+      srv.SOLO_MISSIONS.find(m => m.id === 'hunt-duo').duo === 'oni');
+    check('arena variety mapped by mission',
+      new Set(Object.values(srv.ARENA_BY_MISSION)).size >= 5);
+    const metaJs = fsx.readFileSync(path.join(pub, 'meta.js'), 'utf8');
+    const cssTxt = fsx.readFileSync(path.join(pub, 'style.css'), 'utf8');
+    check('client: tooltips, auto battle, timer seconds, hunting tab, festival rail',
+      clientJs.includes('skillTip') && clientJs.includes('autoBattle') && clientJs.includes('timerSec') &&
+      clientJs.includes('hunting') && clientJs.includes('sideRail') && clientJs.includes('SUPER EFFECTIVE'));
+    check('redeem celebration + rarity frames',
+      metaJs.includes('showRedeemCelebration') && metaJs.includes('Congratulations') && cssTxt.includes('rarity-mythic') && cssTxt.includes('data-arena'));
+    // live double-boss battle: 2 huge enemies, arena set
+    const hunt = new Client('Hunt'); await hunt.connect();
+    hunt.send({ type: 'create_room', mode: 'solo', stage: 6, missionId: 'hunt-duo', difficulty: 'easy', player: { name: 'Hunter', gender: 'male', element: 'water', color: '#4361ee', level: 8, team: ['kaito','yuna'] } });
+    await hunt.waitState(st => st.phase === 'battle');
+    const huntFoes = hunt.state.fighters.filter(x => x.isEnemy);
+    check('double-boss fight spawns 2 legendary bosses in temple arena',
+      huntFoes.length === 2 && huntFoes.every(x => x.kind === 'legendary') && hunt.state.arena === 'temple',
+      JSON.stringify({ foes: huntFoes.map(x => x.nameEn), arena: hunt.state.arena }));
+    hunt.send({ type: 'action', action: { type: 'flee' } });
+    await hunt.waitState(st => st.phase === 'finished');
+    hunt.close();
     const healthQ = await (await fetch(`http://127.0.0.1:${PORT}/health`)).json();
     check('health reports storage mode honestly', typeof healthQ.storage === 'string' && healthQ.storage.length > 0, healthQ.storage);
 
