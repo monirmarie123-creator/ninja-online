@@ -291,6 +291,8 @@ function finishBattle(room, winner) {
     room.rewards = { xp: 50, gold: 60 };
     log(room, champ ? `🏆 الفائز: فريق ${champ.name}!` : 'انتهت المعركة.', champ ? `🏆 Winner: team ${champ.name}!` : 'Battle over.');
   }
+  const dow = new Date().getDay();
+  if (dow === 5 || dow === 6 || dow === 0) { room.rewards = { xp: room.rewards.xp * 2, gold: room.rewards.gold * 2, weekend: true }; }
   setEvent(room, { kind: 'finish', winner });
   room.lastActivity = Date.now();
   meta.onBattleFinish(room, META_CTX);

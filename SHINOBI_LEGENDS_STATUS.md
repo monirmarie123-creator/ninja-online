@@ -127,3 +127,10 @@
 - Visible animation: idle breathing, active-turn glow, attacker lunges to target, elemental burst ring+particles, hit shake/flash, damage numbers, chakra aura, victory/defeat art.
 - Hand-seal overlay before ninjutsu/ultimate: actor art, spinning seal ring, speed lines, large seal + Arabic/English name, sequence chips lighting per seal.
 - Village lobby hub after opening: key-art hero banner with player character + 8 free-choice cards (Solo primary, Online optional, Arena, Shop/Bag, Skills, Team, Quests/World, Settings).
+
+## Arena scene update (2026-12-20)
+- Battle is no longer cards: transparent character cutouts (`public/assets/cut/`, background-removed with isnet) stand on a wooden dojo arena (`assets/arena-bg.webp`), allies left / enemies right in staggered formation, contact shadows, turn ring at feet, small HP/chakra plates above heads, boss/monsters scaled larger.
+- Circular glowing picture-icon action buttons restored along the bottom; arena fills the screen, HUD is overlay-minimal. Portrait remains playable (smaller sprites, two icon rows); landscape single row.
+- Lobby is now a village town map (`assets/town-map.webp`) with clickable parchment building hotspots: Hunting/solo, Arena colosseum, Academy (skills), Shop, Market/quests, Tower (online), Team, Settings. Player cutout stands in the village.
+- Weekend event: Fri–Sun battle rewards doubled server-side (XP/gold x2) with a lobby banner.
+- Room screen parchment styling. Tests pass; not yet deployed in this pass.
