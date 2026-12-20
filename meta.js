@@ -764,8 +764,8 @@ function onBattleFinish(room, ctx) {
     if (a.rewardedBattles.includes(room.battleId)) continue;
     a.rewardedBattles.push(room.battleId);
     a.rewardedBattles = a.rewardedBattles.slice(-100);
-    const won = (room.mode === 'coop' || room.mode === 'solo') ? room.winner === 'players' : room.winner === p.id;
-    const full = won || room.mode === 'coop' || room.mode === 'solo';
+    const won = (room.mode === 'coop' || room.mode === 'solo' || room.mode === 'team') ? room.winner === 'players' : room.winner === p.id;
+    const full = won || room.mode === 'coop' || room.mode === 'solo' || room.mode === 'team';
     const xp = room.rewards ? (full ? room.rewards.xp : Math.floor(room.rewards.xp / 3)) : 0;
     const gold = room.rewards ? (full ? room.rewards.gold : Math.floor(room.rewards.gold / 3)) : 0;
     grantRewards(a, { xp, gold });

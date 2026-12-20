@@ -158,3 +158,15 @@
 - Tests: `npm test` all passed after these changes (59 checks), including solo 1v1 completion, optional pet vs boss, flee, and training dummy. Local HTTP asset checks returned 200. Not deployed in this subagent pass; real iPhone sound/touch still needs Monir's confirmation.
 - Mission room: parchment grade scrolls with Story/Daily/Special/TP Training/Grade C/B/A tabs, suggested level + XP/gold per mission, locked greyed story/grade entries, pagination, and optional recruit slots (companion/pet/online friend) with solo 1v1 default.
 - Progression: new players start with academy training; story/missions and arena/online/co-op/clan show locks with requirement text until training is completed or skipped, then full freedom. Existing progressed players are grandfathered by level/wins/story/solo progress and are not re-locked.
+
+## 2026-12-20 feedback update (local, not deployed)
+- Hand seals: original anime two-hand SVG poses, a different finger configuration per seal (tiger/dragon/snake/bird/ram/horse/monkey/rat/ox/boar), fast named sequence with mini pose chips, then elemental release.
+- Training: stage 1 vs a static straw dummy that never strikes back; stage 2 vs Teacher Renji who fights back gently, encourages, and heals a weak student. Story/missions/online unlock after both (skip still available; existing players grandfathered).
+- Taijutsu: run-in, visible punch/kick/punch combo with limb strikes, impact lines, knockback, then return. Basic attacks and NPC/enemy taijutsu use the same presentation.
+- Ninjutsu: after seals + skill-name banner, a glowing elemental projectile (fireball/water orb/lightning/wind/earth rock) arcs across the arena with a particle trail and explodes on the target; ultimates fire three.
+- Music replaced: synthesized traditional Japanese instruments — shamisen plucks, taiko drums, shakuhachi flute, miyako-bushi scale. Calm lobby; driving taiko + fast shamisen battle. No human voices. Stronger elemental/punch/kick/explosion SFX.
+- Offline NPC team mode (`team`): player + 2 randomly auto-selected NPC teammates (who act on their own turns, support heals) vs 3 random NPC enemies (bandit/thief/pirate/assassin/scout/guard/captain/wolf). Distinct from solo 1v1 and online; flee allowed; rewards 95 XP / 130 gold on win (before weekend doubling).
+- Story expanded to 10 chapters: bandits, lantern thief, shadow wolf, pirates, midnight assassin, gate guardian, shadow captain, oni, legendary moon dragon (huge), Zaroth. New solo missions for each.
+- Skill buttons: smaller circular buttons with glowing elemental skill-picture tiles.
+- Tests: 66 checks passed (`npm test`), including static dummy, teacher, story mission ids, offline 3v3 NPC team. Local HTTP 200 for /, /health, app.js, style.css, meta.js and sample assets.
+- Honest limits: seal hands are stylized original SVG poses, not frame-by-frame sprite animation; new enemies reuse existing anime cutouts (dummy is new SVG art, dragon reuses wolf art scaled huge); music is synthesized WebAudio, real iPhone speaker/touch still needs Monir's test; not deployed.

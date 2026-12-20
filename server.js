@@ -115,13 +115,29 @@ const COOP_ENEMIES = [
 ];
 
 const SOLO_MISSIONS = [
-  { stage: 0, id: 'training', key: 'scout', name: 'دمية التدريب', nameEn: 'Training Dummy', icon: '🎯', role: 'defender', gender: 'male', color: '#8d6e63', hp: 95, attack: 5, defense: 1, speed: 5, element: 'earth', reward: { xp: 30, gold: 40 } },
+  { stage: 0, id: 'training', key: 'dummy', kind: 'dummy', name: 'دمية التدريب الثابتة', nameEn: 'Training Dummy', icon: '🎯', role: 'defender', gender: 'male', color: '#8d6e63', hp: 95, attack: 0, defense: 1, speed: 1, element: 'earth', reward: { xp: 30, gold: 40 } },
+  { stage: 0, id: 'teacher', key: 'teacher', kind: 'teacher', name: 'المعلم رينجي', nameEn: 'Teacher Renji', icon: '🏫', role: 'support', gender: 'male', color: '#2a9d8f', hp: 150, attack: 6, defense: 3, speed: 8, element: 'wind', reward: { xp: 45, gold: 55 } },
+  { stage: 1, id: 'bandit', key: 'bandit', name: 'زعيم قطاع الطرق', nameEn: 'Bandit Chief', icon: '🪓', role: 'attacker', gender: 'male', color: '#7f4f24', hp: 125, attack: 10, defense: 3, speed: 11, element: 'earth', reward: { xp: 55, gold: 85 } },
+  { stage: 2, id: 'thief', key: 'thief', name: 'لص الفوانيس', nameEn: 'Lantern Thief', icon: '🏮', role: 'attacker', gender: 'female', color: '#7209b7', hp: 145, attack: 12, defense: 3, speed: 16, element: 'wind', reward: { xp: 70, gold: 110 } },
+  { stage: 4, id: 'pirate', key: 'pirate', name: 'قبطانة القراصنة', nameEn: 'Pirate Captain', icon: '🏴‍☠️', role: 'attacker', gender: 'female', color: '#023e8a', hp: 255, attack: 16, defense: 6, speed: 12, element: 'water', reward: { xp: 115, gold: 175 } },
+  { stage: 5, id: 'assassin', key: 'assassin', name: 'مغتال عشيرة الظلال', nameEn: 'Shadow Assassin', icon: '🌑', role: 'attacker', gender: 'male', color: '#22223b', hp: 285, attack: 19, defense: 5, speed: 17, element: 'lightning', reward: { xp: 145, gold: 200 } },
+  { stage: 6, id: 'dragon', key: 'dragon', kind: 'legendary', name: 'تنين القمر الأسطوري', nameEn: 'Legendary Moon Dragon', icon: '🐉', role: 'attacker', gender: 'male', color: '#9d0208', hp: 520, attack: 21, defense: 8, speed: 10, element: 'fire', reward: { xp: 210, gold: 300 } },
   { stage: 1, id: 'scout', key: 'scout', name: 'كشاف الظلال', nameEn: 'Shadow Scout', icon: '🥷', role: 'attacker', gender: 'male', color: '#2d6a4f', hp: 110, attack: 9, defense: 3, speed: 13, element: 'wind', reward: { xp: 45, gold: 60 } },
   { stage: 2, id: 'wolf', key: 'minion', name: 'ذئب الظلال', nameEn: 'Shadow Wolf', icon: '🐺', role: 'attacker', gender: 'male', color: '#343a40', hp: 155, attack: 12, defense: 4, speed: 14, element: 'wind', reward: { xp: 60, gold: 80 } },
   { stage: 3, id: 'guard', key: 'guard', name: 'حارس الظلال', nameEn: 'Shadow Guard', icon: '🛡️', role: 'defender', gender: 'male', color: '#495057', hp: 215, attack: 13, defense: 8, speed: 9, element: 'earth', reward: { xp: 80, gold: 105 } },
   { stage: 4, id: 'captain', key: 'elite', name: 'قائد الظلال', nameEn: 'Shadow Captain', icon: '🗡️', role: 'defender', gender: 'female', color: '#6a040f', hp: 265, attack: 16, defense: 7, speed: 11, element: 'fire', reward: { xp: 105, gold: 140 } },
   { stage: 5, id: 'oni', key: 'oni', name: 'أوني الظلال', nameEn: 'Shadow Oni', icon: '👹', role: 'attacker', gender: 'male', color: '#9d0208', hp: 345, attack: 19, defense: 6, speed: 9, element: 'earth', reward: { xp: 135, gold: 180 } },
   { stage: 6, id: 'zaroth', key: 'boss', name: 'ملك الظلال زاروث', nameEn: 'Zaroth, Shadow King', icon: '👑', role: 'attacker', gender: 'female', color: '#3a0ca3', hp: 465, attack: 22, defense: 8, speed: 12, element: 'fire', reward: { xp: 180, gold: 250 } },
+];
+const NPC_TEAM_ENEMIES = [
+  { key: 'bandit', name: 'قاطع طريق', nameEn: 'Road Bandit', icon: '🪓', role: 'attacker', gender: 'male', color: '#7f4f24', element: 'earth' },
+  { key: 'thief', name: 'لصة الظلال', nameEn: 'Shadow Thief', icon: '🏮', role: 'attacker', gender: 'female', color: '#7209b7', element: 'wind' },
+  { key: 'pirate', name: 'قرصان الساحل', nameEn: 'Coast Pirate', icon: '🏴‍☠️', role: 'defender', gender: 'male', color: '#023e8a', element: 'water' },
+  { key: 'assassin', name: 'مغتال صامت', nameEn: 'Silent Assassin', icon: '🌑', role: 'attacker', gender: 'female', color: '#22223b', element: 'lightning' },
+  { key: 'scout', name: 'كشاف الظلال', nameEn: 'Shadow Scout', icon: '🥷', role: 'attacker', gender: 'male', color: '#2d6a4f', element: 'wind' },
+  { key: 'guard', name: 'حارس الظلال', nameEn: 'Shadow Guard', icon: '🛡️', role: 'defender', gender: 'male', color: '#495057', element: 'earth' },
+  { key: 'captain', name: 'قائدة الظلال', nameEn: 'Shadow Captain', icon: '🗡️', role: 'defender', gender: 'female', color: '#6a040f', element: 'fire' },
+  { key: 'wolf', name: 'ذئب الظلال', nameEn: 'Shadow Wolf', icon: '🐺', role: 'attacker', gender: 'male', color: '#343a40', element: 'wind' },
 ];
 const DIFFICULTIES = {
   easy: { hp: 0.75, attack: 0.8, reward: 0.8 },
@@ -178,7 +194,7 @@ function makeFighter(owner, def) {
     level: owner.level,
     maxHp: s.maxHp, hp: s.maxHp, maxChakra: s.maxChakra, chakra: Math.floor(s.maxChakra * 0.7),
     attackPower: s.attack, defense: s.defense, speed: s.speed, crit: s.crit, dodge: s.dodge,
-    loadout: def.isMain ? (owner.loadout || []) : [], isPet: !!def.isPet, petStage: def.petStage || null, potions: 3, defending: false, chargeBonus: false, cooldowns: {}, statuses: {}, alive: true,
+    loadout: def.isMain ? (owner.loadout || []) : [], isPet: !!def.isPet, petStage: def.petStage || null, isNpc: !!def.isNpc, artKey: def.artKey || null, kind: def.kind || null, potions: 3, defending: false, chargeBonus: false, cooldowns: {}, statuses: {}, alive: true,
   };
 }
 function applyEquipBonuses(fighter, owner) {
@@ -204,15 +220,21 @@ function applyEquipBonuses(fighter, owner) {
 function buildTeams(room) {
   room.fighters = [];
   room.players.forEach((p, i) => {
-    p.side = (room.mode === 'coop' || room.mode === 'solo') ? 'players' : 'side' + i;
+    p.side = (room.mode === 'coop' || room.mode === 'solo' || room.mode === 'team') ? 'players' : 'side' + i;
     p.combinedCooldown = 0;
     room.fighters.push(applyEquipBonuses(makeFighter(p, { id: p.id, name: p.name, gender: p.gender, element: p.element, color: p.color, role: 'attacker', isMain: true }), p));
-    const companionIds = room.mode === 'solo'
-      ? (p.soloCompanion ? [p.soloCompanionId || p.team[0]] : [])
-      : p.team;
+    let companionIds;
+    if (room.mode === 'solo') companionIds = p.soloCompanion ? [p.soloCompanionId || p.team[0]] : [];
+    else if (room.mode === 'team') {
+      // Offline team: 2 RANDOM NPC teammates, auto-selected (not the player's online team picks).
+      const pool = [...COMPANIONS];
+      companionIds = [];
+      while (companionIds.length < 2 && pool.length) companionIds.push(pool.splice(randInt(pool.length), 1)[0].id);
+      room.npcTeam = companionIds;
+    } else companionIds = p.team;
     companionIds.forEach((cid, j) => {
       const c = COMPANIONS.find(x => x.id === cid);
-      if (c) room.fighters.push(makeFighter(p, { id: p.id + '-c' + (j + 1), name: c.name, nameEn: c.nameEn, gender: c.gender, element: c.element, color: c.color, role: c.role }));
+      if (c) room.fighters.push(makeFighter(p, { id: p.id + '-c' + (j + 1), name: c.name, nameEn: c.nameEn, gender: c.gender, element: c.element, color: c.color, role: c.role, isNpc: room.mode === 'team', artKey: c.id }));
     });
   });
   if (room.mode === 'solo' && room.players[0] && room.players[0].petEnabled && room.players[0].level >= 5) {
@@ -230,7 +252,7 @@ function buildTeams(room) {
     const diff = DIFFICULTIES[room.difficulty] || DIFFICULTIES.normal;
     const playerLevel = room.players[0] ? room.players[0].level : 1;
     const f = makeFighter({ id: 'enemies', level: playerLevel, side: 'enemies' },
-      { id: 'enemy-' + mission.key, name: mission.name, nameEn: mission.nameEn, icon: mission.icon, gender: mission.gender, element: mission.element, color: mission.color, role: mission.role });
+      { id: 'enemy-' + mission.key, name: mission.name, nameEn: mission.nameEn, icon: mission.icon, gender: mission.gender, element: mission.element, color: mission.color, role: mission.role, artKey: mission.key, kind: mission.kind || null });
     f.maxHp = Math.round((mission.hp + playerLevel * 9) * diff.hp);
     f.attackPower = Math.max(5, Math.round((mission.attack + Math.floor(playerLevel / 2)) * diff.attack));
     f.defense = mission.defense; f.speed = mission.speed; f.hp = f.maxHp;
@@ -240,19 +262,35 @@ function buildTeams(room) {
     const lvlBonus = room.players.reduce((sum, p) => sum + p.level, 0);
     for (const e of COOP_ENEMIES) {
       const f = makeFighter({ id: 'enemies', level: Math.round(lvlBonus / 2), side: 'enemies' },
-        { id: 'enemy-' + e.key, name: e.name, nameEn: e.nameEn, icon: e.icon, gender: e.gender, element: e.element, color: e.color, role: e.role });
+        { id: 'enemy-' + e.key, name: e.name, nameEn: e.nameEn, icon: e.icon, gender: e.gender, element: e.element, color: e.color, role: e.role, artKey: e.key });
       f.maxHp = e.hp + lvlBonus * 10;
       f.attackPower = e.attack + Math.floor(lvlBonus / 2); f.defense = e.defense; f.speed = e.speed;
       f.hp = f.maxHp;
       f.ownerId = null; f.isEnemy = true;
       room.fighters.push(f);
     }
+  } else if (room.mode === 'team') {
+    // Offline team: random NPC enemy team of 3, scaled to the player.
+    const playerLevel = room.players[0] ? room.players[0].level : 1;
+    const pool = [...NPC_TEAM_ENEMIES];
+    const picks = [];
+    while (picks.length < 3 && pool.length) picks.push(pool.splice(randInt(pool.length), 1)[0]);
+    room.npcEnemies = picks.map(e => e.key);
+    picks.forEach((e, j) => {
+      const f = makeFighter({ id: 'enemies', level: playerLevel, side: 'enemies' },
+        { id: 'enemy-npc-' + j + '-' + e.key, name: e.name, nameEn: e.nameEn, icon: e.icon, gender: e.gender, element: e.element, color: e.color, role: e.role, artKey: e.key });
+      f.maxHp = Math.round((150 + playerLevel * 16) * (e.role === 'defender' ? 1.25 : 1));
+      f.attackPower = 10 + Math.floor(playerLevel * 1.2);
+      f.hp = f.maxHp;
+      f.ownerId = null; f.isEnemy = true;
+      room.fighters.push(f);
+    });
   }
 }
 
 function publicFighter(f) {
   return {
-    id: f.id, ownerId: f.ownerId, side: f.side, isMain: f.isMain, isEnemy: !!f.isEnemy,
+    id: f.id, ownerId: f.ownerId, side: f.side, isMain: f.isMain, isEnemy: !!f.isEnemy, isNpc: !!f.isNpc, artKey: f.artKey || null, kind: f.kind || null,
     name: f.name, nameEn: f.nameEn, icon: f.icon, isPet: !!f.isPet, petStage: f.petStage || null, gender: f.gender, element: f.element,
     color: f.color, role: f.role, level: f.level,
     hp: f.hp, maxHp: f.maxHp, chakra: f.chakra, maxChakra: f.maxChakra,
@@ -268,7 +306,7 @@ function publicPlayer(p) {
 }
 function publicState(room) {
   return {
-    code: room.code, mode: room.mode, stage: room.stage || 1, missionId: room.missionId || null, difficulty: room.difficulty || 'normal', soloMissions: SOLO_MISSIONS, phase: room.phase, battleId: room.battleId,
+    code: room.code, mode: room.mode, npcTeam: room.npcTeam || null, npcEnemies: room.npcEnemies || null, stage: room.stage || 1, missionId: room.missionId || null, difficulty: room.difficulty || 'normal', soloMissions: SOLO_MISSIONS, phase: room.phase, battleId: room.battleId,
     players: room.players.map(publicPlayer),
     fighters: (room.fighters || []).map(publicFighter),
     enemies: (room.fighters || []).filter(f => f.isEnemy).map(publicFighter),
@@ -319,7 +357,7 @@ function startBattle(room) {
   room.winner = null; room.rewards = null; room.log = []; room.logEn = []; room.rewardApplied = false; room.round = 1;
   room.players.forEach(p => { p.summonUsed = false; });
   buildTeams(room);
-  log(room, room.mode === 'solo' ? '⚔️ بدأت مواجهة فردية 1 ضد 1! أنت وحدك ضد عدوك.' : room.mode === 'coop' ? '⚔️ بدأت المهمة المشتركة! فريقاكما ضد الظلال.' : '⚔️ بدأت معركة الأرينا! فريق ضد فريق.', room.mode === 'solo' ? '⚔️ Solo 1v1 started! You alone against your enemy.' : room.mode === 'coop' ? '⚔️ Co-op mission started! Your teams vs the shadows.' : '⚔️ Arena battle started! Team vs team.');
+  log(room, room.mode === 'solo' ? '⚔️ بدأت مواجهة فردية 1 ضد 1! أنت وحدك ضد عدوك.' : room.mode === 'team' ? '👥 بدأ قتال الفريق دون أونلاين! رفيقان NPC عشوائيان معك ضد فريق أعداء NPC.' : room.mode === 'coop' ? '⚔️ بدأت المهمة المشتركة! فريقاكما ضد الظلال.' : '⚔️ بدأت معركة الأرينا! فريق ضد فريق.', room.mode === 'solo' ? '⚔️ Solo 1v1 started! You alone against your enemy.' : room.mode === 'team' ? '👥 Offline team battle started! Two random NPC teammates with you vs an NPC enemy team.' : room.mode === 'coop' ? '⚔️ Co-op mission started! Your teams vs the shadows.' : '⚔️ Arena battle started! Team vs team.');
   setEvent(room, { kind: 'start' });
   beginRound(room);
   advanceToHuman(room);
@@ -337,8 +375,8 @@ function finishBattle(room, winner) {
   room.turnFighterId = null; room.turnOwnerId = null;
   clearTurnTimer(room);
   room.players.forEach(p => { p.ready = false; });
-  if (room.mode === 'coop' || room.mode === 'solo') {
-    if (room.mode === 'solo' && winner === 'fled') {
+  if (room.mode === 'coop' || room.mode === 'solo' || room.mode === 'team') {
+    if ((room.mode === 'solo' || room.mode === 'team') && winner === 'fled') {
       room.rewards = { xp: 5, gold: 0, fled: true };
       log(room, '🏃 انسحبت من المواجهة وعدت إلى القرية.', '🏃 You fled the duel and returned to the village.');
     } else if (room.mode === 'solo') {
@@ -348,6 +386,9 @@ function finishBattle(room, winner) {
         ? { xp: Math.round(mission.reward.xp * diff.reward), gold: Math.round(mission.reward.gold * diff.reward) }
         : { xp: 12, gold: 8 };
       log(room, winner === 'players' ? '🏆 انتصرت في المواجهة الفردية!' : '💀 سقطت في المواجهة... حاول مجددًا أو اختر مهمة أخرى.', winner === 'players' ? '🏆 You won the solo duel!' : '💀 You fell in the duel... retry or choose another mission.');
+    } else if (room.mode === 'team') {
+      room.rewards = winner === 'players' ? { xp: 95, gold: 130 } : { xp: 14, gold: 10 };
+      log(room, winner === 'players' ? '🏆 انتصر فريقك على فريق الأعداء!' : '💀 سقط فريقك... حاول مجددًا بفريق عشوائي جديد.', winner === 'players' ? '🏆 Your team beat the enemy team!' : '💀 Your team fell... retry with a new random team.');
     } else {
       room.rewards = winner === 'players' ? { xp: 80, gold: 110 } : { xp: 12, gold: 8 };
       log(room, winner === 'players' ? '🏆 انتصر فريقك على الظلال!' : '💀 سقط فريقك... حاول مجددًا.', winner === 'players' ? '🏆 Your team defeated the shadows!' : '💀 Your team fell... try again.');
@@ -368,7 +409,7 @@ function checkEnd(room) {
   const sides = [...new Set(room.fighters.map(f => f.side))];
   const aliveSides = sides.filter(s => room.fighters.some(f => f.side === s && f.alive));
   if (aliveSides.length > 1) return false;
-  if (room.mode === 'coop' || room.mode === 'solo') finishBattle(room, aliveSides[0] === 'players' ? 'players' : 'enemies');
+  if (room.mode === 'coop' || room.mode === 'solo' || room.mode === 'team') finishBattle(room, aliveSides[0] === 'players' ? 'players' : 'enemies');
   else {
     const champ = room.players.find(p => p.side === aliveSides[0]);
     finishBattle(room, champ ? champ.id : null);
@@ -448,6 +489,10 @@ function advanceToHuman(room) {
       petAct(room, f);
       endFighterTurn(room, f); room.turnPtr += 1; continue;
     }
+    if (f.isNpc) {
+      npcAct(room, f);
+      endFighterTurn(room, f); room.turnPtr += 1; continue;
+    }
     if (f.isEnemy) {
       enemyAct(room, f);
       endFighterTurn(room, f); room.turnPtr += 1; continue;
@@ -474,23 +519,90 @@ function petAct(room, pet) {
     setEvent(room, { kind: 'pet-attack', actorId: pet.id, targetId: target.id, amount: res.amount, crit: res.crit, dodged: res.dodged, icon: '🦊', skillName: 'مخالب القمر', skillNameEn: 'Moon Claws', element: 'wind' });
   }
 }
+function npcAct(room, npc) {
+  const foes = room.fighters.filter(f => f.alive && f.side !== npc.side);
+  const allies = room.fighters.filter(f => f.alive && f.side === npc.side);
+  if (!foes.length) return;
+  const hurt = allies.filter(f => f.hp <= f.maxHp * 0.45).sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
+  if (npc.role === 'support' && hurt && npc.chakra >= 16) {
+    npc.chakra -= 16;
+    const heal = Math.round(hurt.maxHp * 0.3);
+    hurt.hp = Math.min(hurt.maxHp, hurt.hp + heal);
+    log(room, `💚 ${npc.name} (NPC) عالج ${hurt.name} واستعاد ${heal} صحة.`, `💚 ${npc.nameEn} (NPC) healed ${hurt.nameEn || hurt.name} for ${heal} HP.`);
+    setEvent(room, { kind: 'support', actorId: npc.id, targetId: hurt.id, amount: heal, mode: 'heal', icon: '💚', skillName: 'علاج الرفيق', skillNameEn: 'Ally Heal', element: npc.element });
+    return;
+  }
+  const target = foes[randInt(foes.length)];
+  const cat = SKILLS[npc.element];
+  const nin = cat.ninjutsu.filter(sk => npc.level >= sk.level && npc.chakra >= sk.cost && !(npc.cooldowns[sk.id] > 0));
+  const roll = rand();
+  if (nin.length && roll < 0.4) {
+    const skill = nin[nin.length - 1];
+    npc.chakra -= skill.cost; npc.cooldowns[skill.id] = skill.cooldown + 1;
+    const res = dealDamage(room, npc, target, npc.attackPower * skill.power);
+    log(room, `${skill.icon} ${npc.name} (NPC) استخدم «${skill.name}» على ${target.name} بقوة ${res.amount}${res.crit ? ' (نقدي!)' : ''}${res.dodged ? ' (تفادى)' : ''}.`, `${skill.icon} ${npc.nameEn} (NPC) used ${skill.nameEn} on ${target.nameEn || target.name} for ${res.amount}.`);
+    setEvent(room, { kind: 'skill', category: 'ninjutsu', actorId: npc.id, targetId: target.id, amount: res.amount, crit: res.crit, dodged: res.dodged, element: npc.element, skillId: skill.id, skillName: skill.name, skillNameEn: skill.nameEn, icon: skill.icon, seals: skill.seals });
+    if (!res.dodged && target.alive && skill.status && rand() < (skill.statusChance || 1)) applyStatus(room, target, skill.status);
+  } else if (roll < 0.75 && npc.chakra >= cat.taijutsu.cost && !(npc.cooldowns[cat.taijutsu.id] > 0)) {
+    const skill = cat.taijutsu;
+    npc.chakra -= skill.cost; npc.cooldowns[skill.id] = skill.cooldown + 1;
+    const res = dealDamage(room, npc, target, npc.attackPower * skill.power);
+    log(room, `👊 ${npc.name} (NPC) ضرب ${target.name} بـ«${skill.name}» بقوة ${res.amount}${res.crit ? ' (نقدي!)' : ''}${res.dodged ? ' (تفادى)' : ''}.`, `👊 ${npc.nameEn} (NPC) struck ${target.nameEn || target.name} with ${skill.nameEn} for ${res.amount}.`);
+    setEvent(room, { kind: 'skill', category: 'taijutsu', actorId: npc.id, targetId: target.id, amount: res.amount, crit: res.crit, dodged: res.dodged, element: npc.element, skillId: skill.id, skillName: skill.name, skillNameEn: skill.nameEn, icon: skill.icon });
+  } else {
+    const res = dealDamage(room, npc, target, npc.attackPower);
+    log(room, `🗡️ ${npc.name} (NPC) هاجم ${target.name} بقوة ${res.amount}${res.crit ? ' (نقدي!)' : ''}${res.dodged ? ' (تفادى)' : ''}.`, `🗡️ ${npc.nameEn} (NPC) attacked ${target.nameEn || target.name} for ${res.amount}.`);
+    setEvent(room, { kind: 'attack', category: 'taijutsu', actorId: npc.id, targetId: target.id, amount: res.amount, crit: res.crit, dodged: res.dodged, element: npc.element });
+  }
+}
 function enemyAct(room, enemy) {
   const targets = room.fighters.filter(f => f.alive && f.side !== enemy.side);
   if (!targets.length) return;
+  if (enemy.kind === 'dummy') {
+    // Static training target: never moves, never attacks back.
+    log(room, '🎯 دمية التدريب ثابتة في مكانها ولا ترد الضربات. تدرّب بحرية!', '🎯 The training dummy stands still and never strikes back. Practice freely!');
+    setEvent(room, { kind: 'defend', actorId: enemy.id, dummy: true });
+    return;
+  }
   const target = targets[randInt(targets.length)];
+  if (enemy.kind === 'teacher') {
+    // Teacher fights back gently: light strikes, encouragement, never finishes a weak student.
+    if (target.hp <= target.maxHp * 0.3) {
+      const heal = Math.round(target.maxHp * 0.18);
+      target.hp = Math.min(target.maxHp, target.hp + heal);
+      log(room, `🏫 المعلم رينجي: «أحسنت! خذ نفسًا» — عالجك ${heal} صحة وتابع التدريب.`, `🏫 Teacher Renji: "Well done! Catch your breath" — healed you ${heal} HP. Keep training.`);
+      setEvent(room, { kind: 'support', actorId: enemy.id, targetId: target.id, amount: heal, mode: 'heal', icon: '💚', skillName: 'تشجيع المعلم', skillNameEn: 'Teacher Encouragement', element: 'wind' });
+      return;
+    }
+    if (rand() < 0.3) {
+      log(room, '🏫 المعلم رينجي يراقب وقفتك: «ركّز على أختام اليد ثم أطلق النينجتسو!»', '🏫 Teacher Renji watches your stance: "Focus on the hand seals, then release the ninjutsu!"');
+      setEvent(room, { kind: 'defend', actorId: enemy.id, teacher: true });
+      return;
+    }
+    const res = dealDamage(room, enemy, target, enemy.attackPower * 0.8, { noDodge: false });
+    log(room, `👊 المعلم رينجي ضربك ضربة تدريبية خفيفة بقوة ${res.amount}${res.dodged ? ' (تفاديتها! أحسنت)' : ''}.`, `👊 Teacher Renji landed a light training strike for ${res.amount}${res.dodged ? ' (you dodged it! Well done)' : ''}.`);
+    setEvent(room, { kind: 'attack', category: 'taijutsu', actorId: enemy.id, targetId: target.id, amount: res.amount, crit: false, dodged: res.dodged, element: enemy.element, teacher: true });
+    return;
+  }
   const skills = SKILLS[enemy.element].ninjutsu.filter(s => enemy.chakra >= s.cost && !(enemy.cooldowns[s.id] > 0));
-  if (skills.length && rand() < 0.45) {
+  const tai = SKILLS[enemy.element].taijutsu;
+  if (rand() < 0.25 && enemy.chakra >= tai.cost && !(enemy.cooldowns[tai.id] > 0)) {
+    enemy.chakra -= tai.cost; enemy.cooldowns[tai.id] = tai.cooldown + 1;
+    const res = dealDamage(room, enemy, target, enemy.attackPower * tai.power);
+    log(room, `👊 ${enemy.name} ضرب ${target.name} بـ«${tai.name}» بقوة ${res.amount}${res.crit ? ' (نقدي!)' : ''}${res.dodged ? ' (تفادى)' : ''}.`, `👊 ${enemy.nameEn || enemy.name} struck ${target.nameEn || target.name} with ${tai.nameEn} for ${res.amount}.`);
+    setEvent(room, { kind: 'skill', category: 'taijutsu', actorId: enemy.id, targetId: target.id, amount: res.amount, crit: res.crit, dodged: res.dodged, element: enemy.element, skillId: tai.id, skillName: tai.name, skillNameEn: tai.nameEn, icon: tai.icon });
+  } else if (skills.length && rand() < 0.55) {
     const skill = skills[skills.length - 1];
     enemy.chakra -= skill.cost;
     enemy.cooldowns[skill.id] = skill.cooldown + 1;
     const res = dealDamage(room, enemy, target, enemy.attackPower * skill.power);
     log(room, `${skill.icon} ${enemy.name} استخدم «${skill.name}» على ${target.name} بقوة ${res.amount}${res.crit ? ' (نقدي!)' : ''}${res.dodged ? ' (تفادى)' : ''}.`, `${skill.icon} ${enemy.nameEn || enemy.name} used ${skill.nameEn} on ${target.nameEn || target.name} for ${res.amount}${res.crit ? ' (CRIT!)' : ''}${res.dodged ? ' (dodged)' : ''}.`);
-    setEvent(room, { kind: 'skill', actorId: enemy.id, targetId: target.id, amount: res.amount, crit: res.crit, dodged: res.dodged, element: enemy.element, skillId: skill.id, skillName: skill.name, skillNameEn: skill.nameEn, icon: skill.icon, seals: skill.seals });
+    setEvent(room, { kind: 'skill', category: 'ninjutsu', actorId: enemy.id, targetId: target.id, amount: res.amount, crit: res.crit, dodged: res.dodged, element: enemy.element, skillId: skill.id, skillName: skill.name, skillNameEn: skill.nameEn, icon: skill.icon, seals: skill.seals });
     if (!res.dodged && target.alive && skill.status && rand() < (skill.statusChance || 1)) applyStatus(room, target, skill.status);
   } else {
     const res = dealDamage(room, enemy, target, enemy.attackPower);
     log(room, `${enemy.icon || '🗡️'} ${enemy.name} ضرب ${target.name} بقوة ${res.amount}${res.crit ? ' (نقدي!)' : ''}${res.dodged ? ' (تفادى)' : ''}.`, `${enemy.icon || '🗡️'} ${enemy.nameEn || enemy.name} hit ${target.nameEn || target.name} for ${res.amount}${res.crit ? ' (CRIT!)' : ''}${res.dodged ? ' (dodged)' : ''}.`);
-    setEvent(room, { kind: 'attack', actorId: enemy.id, targetId: target.id, amount: res.amount, crit: res.crit, dodged: res.dodged, element: enemy.element });
+    setEvent(room, { kind: 'attack', category: 'taijutsu', actorId: enemy.id, targetId: target.id, amount: res.amount, crit: res.crit, dodged: res.dodged, element: enemy.element });
   }
 }
 
@@ -515,7 +627,7 @@ function applyAction(room, player, action, forced) {
   let allyTarget = allies.find(f => f.id === action.targetId) || fighter;
 
   if (type === 'flee') {
-    if (room.mode !== 'solo') return 'الهروب متاح في المهمات الفردية فقط.';
+    if (room.mode !== 'solo' && room.mode !== 'team') return 'الهروب متاح في المهمات الفردية وفريق NPC فقط.';
     setEvent(room, { kind: 'flee', actorId: fighter.id });
     finishBattle(room, 'fled');
     return null;
@@ -523,7 +635,7 @@ function applyAction(room, player, action, forced) {
     if (!target) return 'لا يوجد هدف.';
     const res = dealDamage(room, fighter, target, fighter.attackPower);
     log(room, `🗡️ ${fighter.name} هاجم ${target.name} بقوة ${res.amount}${res.crit ? ' (نقدي!)' : ''}${res.dodged ? ' (تفادى)' : ''}.`, `🗡️ ${fighter.nameEn || fighter.name} attacked ${target.nameEn || target.name} for ${res.amount}${res.crit ? ' (CRIT!)' : ''}${res.dodged ? ' (dodged)' : ''}.`);
-    setEvent(room, { kind: 'attack', actorId: fighter.id, targetId: target.id, amount: res.amount, crit: res.crit, dodged: res.dodged, element: fighter.element });
+    setEvent(room, { kind: 'attack', category: 'taijutsu', actorId: fighter.id, targetId: target.id, amount: res.amount, crit: res.crit, dodged: res.dodged, element: fighter.element });
   } else if (['ninjutsu', 'taijutsu', 'genjutsu', 'ultimate'].includes(type)) {
     const skill = skillFor(fighter, action);
     if (!skill) return 'مهارة غير معروفة.';
@@ -612,7 +724,7 @@ function applyAction(room, player, action, forced) {
 
 function createRoom(mode, player, stage, options = {}) {
   const room = {
-    code: randCode(), mode: ['coop','solo'].includes(mode) ? mode : 'arena', stage: Math.min(6, Math.max(1, stage|0 || 1)), missionId: SOLO_MISSIONS.some(m => m.id === options.missionId) ? options.missionId : null, difficulty: DIFFICULTIES[options.difficulty] ? options.difficulty : 'normal', phase: 'lobby',
+    code: randCode(), mode: ['coop','solo','team'].includes(mode) ? mode : 'arena', stage: Math.min(6, Math.max(1, stage|0 || 1)), missionId: SOLO_MISSIONS.some(m => m.id === options.missionId) ? options.missionId : null, difficulty: DIFFICULTIES[options.difficulty] ? options.difficulty : 'normal', phase: 'lobby',
     players: [player], fighters: [], turnFighterId: null, turnOwnerId: null,
     turnOrder: [], turnPtr: 0, round: 1, turnTimer: null, turnDeadline: null,
     winner: null, rewards: null, battleId: null, log: [], logEn: [], ranked: false, rewardApplied: false, lastEvent: null,
@@ -646,7 +758,7 @@ function handleMessage(ws, raw) {
     ws.session = { code: room.code, playerId: player.id };
     log(room, `👋 ${player.name} أنشأ الغرفة بفريقه. شارك الرمز مع صديقك!`, `👋 ${player.name} created the room. Share the code with your friend!`);
     send(ws, { type: 'room_created', code: room.code, playerId: player.id, state: publicState(room) });
-    if (room.mode === 'solo') startBattle(room);
+    if (room.mode === 'solo' || room.mode === 'team') startBattle(room);
     return;
   }
   if (msg.type === 'join_room') {
@@ -702,15 +814,15 @@ function handleMessage(ws, raw) {
     if (room.phase !== 'finished') return fail(ws, 'المعركة لم تنتهِ بعد.');
     player.ready = true;
     log(room, `🔁 ${player.name} يريد مباراة أخرى!`, `🔁 ${player.name} wants a rematch!`);
-    if (room.mode === 'solo' || (room.players.length === 2 && room.players.every(p => p.ready))) startBattle(room);
+    if (room.mode === 'solo' || room.mode === 'team' || (room.players.length === 2 && room.players.every(p => p.ready))) startBattle(room);
     else broadcast(room);
     return;
   }
   if (msg.type === 'leave' || msg.type === 'flee_room') {
-    if (room.phase === 'battle' && room.mode === 'solo') finishBattle(room, 'fled');
+    if (room.phase === 'battle' && (room.mode === 'solo' || room.mode === 'team')) finishBattle(room, 'fled');
     room.players = room.players.filter(p => p.id !== player.id);
     ws.session = {};
-    if (room.phase === 'battle') finishBattle(room, room.mode === 'coop' ? 'enemies' : (room.players[0] ? room.players[0].id : null));
+    if (room.phase === 'battle') finishBattle(room, (room.mode === 'coop' || room.mode === 'team') ? 'enemies' : (room.players[0] ? room.players[0].id : null));
     else if (room.players.length) broadcast(room);
     return;
   }
@@ -732,7 +844,7 @@ function handleDisconnect(ws) {
   player.disconnectTimer = setTimeout(() => {
     if (player.connected) return;
     room.players = room.players.filter(p => p.id !== player.id);
-    if (room.phase === 'battle') finishBattle(room, (room.mode === 'coop' || room.mode === 'solo') ? 'enemies' : (room.players[0] ? room.players[0].id : null));
+    if (room.phase === 'battle') finishBattle(room, (room.mode === 'coop' || room.mode === 'solo' || room.mode === 'team') ? 'enemies' : (room.players[0] ? room.players[0].id : null));
     else broadcast(room);
   }, RECONNECT_GRACE_MS);
   if (player.disconnectTimer.unref) player.disconnectTimer.unref();
@@ -768,4 +880,4 @@ wss.on('connection', ws => {
 if (require.main === module) {
   server.listen(PORT, () => console.log(`🥷 SHINOBI LEGENDS listening on http://localhost:${PORT}`));
 }
-module.exports = { server, rooms, SKILLS, COMPANIONS, SOLO_MISSIONS, DIFFICULTIES };
+module.exports = { server, rooms, SKILLS, COMPANIONS, SOLO_MISSIONS, DIFFICULTIES, NPC_TEAM_ENEMIES };
