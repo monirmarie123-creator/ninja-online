@@ -39,7 +39,7 @@ function elementAdvantage(atkEl, defEl) {
 }
 const ARENA_BY_MISSION = { training:'dojo', teacher:'dojo', bandit:'grass', scout:'grass', thief:'festival', wolf:'grass', guard:'temple', captain:'rocky', pirate:'rocky', assassin:'festival', oni:'rocky', dragon:'festival', zaroth:'temple', 'hunt-wolf':'grass', 'hunt-oni':'rocky', 'hunt-dragon':'festival', 'hunt-duo':'temple' };
 const COLORS = ['#e63946', '#4361ee', '#2a9d8f', '#7209b7', '#f77f00', '#22223b', '#ef476f', '#06d6a0'];
-const SEALS = ['tiger', 'dragon', 'snake', 'bird', 'ram', 'horse', 'monkey', 'rat', 'ox', 'boar'];
+const SEALS = ['rat','ox','tiger','hare','dragon','snake','horse','ram','monkey','bird','dog','boar']; // 12 zodiac seals
 
 // Companion pool (original). Roles: attacker / support / defender.
 const COMPANIONS = [
@@ -335,7 +335,7 @@ function publicState(room) {
     turnOrder: room.turnOrder || [], round: room.round || 1,
     turnDeadline: room.turnDeadline, winner: room.winner, rewards: room.rewards,
     log: room.log.slice(-10), logEn: (room.logEn || []).slice(-10), ranked: !!room.ranked, events: room.pendingEvents || [], lastEvent: room.lastEvent,
-    skills: SKILLS, companions: COMPANIONS, statusMeta: STATUS_META,
+    skills: SKILLS, companions: COMPANIONS, statusMeta: STATUS_META, seals: SEALS, sealChallenge: room.sealChallenge ? { id: room.sealChallenge.id, ownerId: room.sealChallenge.ownerId, fighterId: room.sealChallenge.fighterId, skillId: room.sealChallenge.skillId, skillName: room.sealChallenge.skillName, skillNameEn: room.sealChallenge.skillNameEn, icon: room.sealChallenge.icon, sequence: room.sealChallenge.sequence, progress: room.sealChallenge.progress, errors: room.sealChallenge.errors, deadline: room.sealChallenge.deadline, durationMs: room.sealChallenge.durationMs, lastResult: room.sealChallenge.lastResult || null } : null,
   };
 }
 function send(ws, obj) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); }
@@ -392,6 +392,7 @@ function beginRound(room) {
   room.players.forEach(p => { if (p.combinedCooldown > 0) p.combinedCooldown -= 1; });
 }
 function finishBattle(room, winner) {
+  if (room.sealChallenge) { clearTimeout(room.sealChallenge.timer); room.sealChallenge = null; }
   room.phase = 'finished'; room.winner = winner;
   room.turnFighterId = null; room.turnOwnerId = null;
   clearTurnTimer(room);
@@ -638,12 +639,55 @@ function skillFor(fighter, action) {
   return null;
 }
 
+
+// ---- Interactive hand seals (phase 1): server generates a random sequence,
+// validates every input + timing, and rates execution. Client never decides damage.
+function randomSealSequence(skill, fighter) {
+  const len = Math.min(7, Math.max(3, (skill.seals ? skill.seals.length : 3) + (skill.power >= 4 ? 1 : 0)));
+  const seq = []; let guard = 0;
+  while (seq.length < len && guard++ < 100) { const x = SEALS[randInt(SEALS.length)]; if (seq[seq.length-1] !== x) seq.push(x); }
+  return seq;
+}
+function sealRating(errors, elapsedMs, durationMs, completed) {
+  if (!completed) return { rating: 'Failed', multiplier: 0.6 };
+  if (errors === 0 && elapsedMs <= durationMs * 0.75) return { rating: 'Perfect', multiplier: 1.25 };
+  if (errors <= 1) return { rating: 'Great', multiplier: 1.1 };
+  if (errors <= 3) return { rating: 'Good', multiplier: 1.0 };
+  return { rating: 'Failed', multiplier: 0.7 };
+}
+function resolveSealChallenge(room, completed) {
+  const ch = room.sealChallenge; if (!ch) return;
+  clearTimeout(ch.timer); room.sealChallenge = null;
+  const owner = room.players.find(p => p.id === ch.ownerId);
+  if (!owner || room.phase !== 'battle') return;
+  const r = sealRating(ch.errors, Date.now() - ch.startedAt, ch.durationMs, completed);
+  log(room, `👐 أختام ${ch.skillName}: ${r.rating} (أخطاء ${ch.errors}) — قوة ×${r.multiplier}`, `👐 Seals for ${ch.skillNameEn}: ${r.rating} (${ch.errors} errors) — power x${r.multiplier}`);
+  const err = applyAction(room, owner, { ...ch.action, sealResolved: true, sealRating: r.rating, sealMultiplier: r.multiplier }, true);
+  if (err) { log(room, '⚠️ ' + err, '⚠️ ' + err); armTurnTimer(room); broadcast(room); }
+}
+function sealInput(room, player, msg) {
+  const ch = room.sealChallenge;
+  if (!ch || ch.ownerId !== player.id || (msg.challengeId && msg.challengeId !== ch.id)) return 'لا يوجد تحدّي أختام نشط لك.';
+  if (!SEALS.includes(msg.seal)) return 'ختم غير معروف.';
+  const now = Date.now();
+  if (now > ch.deadline) { resolveSealChallenge(room, false); return null; }
+  if (ch.lastSeal === msg.seal && now - ch.lastInputAt < 90) return null; // debounce double-tap
+  ch.lastSeal = msg.seal; ch.lastInputAt = now;
+  if (msg.seal === ch.sequence[ch.progress]) { ch.progress += 1; ch.lastResult = 'correct'; }
+  else { ch.errors += 1; ch.lastResult = 'wrong'; }
+  room.lastActivity = now;
+  if (ch.progress >= ch.sequence.length) resolveSealChallenge(room, true);
+  else broadcast(room);
+  return null;
+}
+
 function applyAction(room, player, action, forced) {
   if (room.phase !== 'battle') return 'المعركة لم تبدأ بعد.';
   if (room.turnOwnerId !== player.id) return 'ليس دورك الآن.';
   const fighter = room.fighters.find(f => f.id === room.turnFighterId);
   if (!fighter || !fighter.alive) return 'المقاتل سقط.';
   const type = action && action.type;
+  if (room.sealChallenge && !(action && action.sealResolved)) return 'أكمل أختام اليد أولًا أو ألغِها.';
   const foes = room.fighters.filter(f => f.alive && f.side !== fighter.side);
   const allies = room.fighters.filter(f => f.alive && f.side === fighter.side);
   let target = foes.find(f => f.id === action.targetId) || foes[0] || null;
@@ -666,13 +710,25 @@ function applyAction(room, player, action, forced) {
     if ((fighter.cooldowns[skill.id] || 0) > 0) return 'المهارة في فترة تهدئة.';
     if (fighter.chakra < skill.cost) return 'شاكرا غير كافية! اشحن الشاكرا أولًا.';
     if (!target) return 'لا يوجد هدف.';
+    if ((type === 'ninjutsu' || type === 'ultimate') && skill.seals && !(action && action.sealResolved)) {
+      const sequence = randomSealSequence(skill, fighter);
+      const durationMs = Math.round((2600 + sequence.length * 1400) * (fighter.level >= 8 ? 0.9 : 1));
+      clearTurnTimer(room);
+      const ch = { id: uid(), ownerId: player.id, fighterId: fighter.id, skillId: skill.id, skillName: skill.name, skillNameEn: skill.nameEn, icon: skill.icon, sequence, progress: 0, errors: 0, startedAt: Date.now(), durationMs, deadline: Date.now() + durationMs, action: { type, skillId: skill.id, targetId: target.id }, lastSeal: null, lastInputAt: 0, lastResult: null, timer: null };
+      ch.timer = setTimeout(() => resolveSealChallenge(room, false), durationMs + 400);
+      if (ch.timer.unref) ch.timer.unref();
+      room.sealChallenge = ch;
+      log(room, `👐 ${fighter.name} يبدأ أختام «${skill.name}» — نفّذ الترتيب بسرعة!`, `👐 ${fighter.nameEn || fighter.name} begins the seals for ${skill.nameEn} — input the sequence fast!`);
+      broadcast(room);
+      return null;
+    }
     fighter.chakra -= skill.cost;
     fighter.cooldowns[skill.id] = skill.cooldown + 1;
-    let base = fighter.attackPower * skill.power;
+    let base = fighter.attackPower * skill.power * ((action && action.sealMultiplier) || 1);
     if (fighter.chargeBonus && type !== 'taijutsu') { base *= 1.35; fighter.chargeBonus = false; }
     const res = dealDamage(room, fighter, target, base);
     log(room, `${skill.icon} ${fighter.name} استخدم «${skill.name}» على ${target.name} بقوة ${res.amount}${res.crit ? ' (نقدي!)' : ''}${res.dodged ? ' (تفادى)' : ''}!`, `${skill.icon} ${fighter.nameEn || fighter.name} used ${skill.nameEn} on ${target.nameEn || target.name} for ${res.amount}${res.crit ? ' (CRIT!)' : ''}${res.dodged ? ' (dodged)' : ''}.`);
-    setEvent(room, { kind: type === 'ultimate' ? 'ultimate' : 'skill', actorId: fighter.id, targetId: target.id, amount: res.amount, crit: res.crit, dodged: res.dodged, advantage: res.advantage || null, element: fighter.element, skillId: skill.id, skillName: skill.name, skillNameEn: skill.nameEn, icon: skill.icon, seals: skill.seals || null, category: type });
+    setEvent(room, { kind: type === 'ultimate' ? 'ultimate' : 'skill', actorId: fighter.id, targetId: target.id, amount: res.amount, crit: res.crit, dodged: res.dodged, advantage: res.advantage || null, element: fighter.element, skillId: skill.id, skillName: skill.name, skillNameEn: skill.nameEn, icon: skill.icon, seals: skill.seals || null, category: type, sealRating: (action && action.sealRating) || null, sealMultiplier: (action && action.sealMultiplier) || null });
     if (!res.dodged && target.alive) {
       if (skill.status && rand() < (skill.statusChance || 1)) applyStatus(room, target, skill.status);
       if (skill.stunChance && rand() < skill.stunChance) applyStatus(room, target, 'stun');
@@ -833,6 +889,12 @@ function handleMessage(ws, raw) {
     if (err) fail(ws, err);
     return;
   }
+  if (msg.type === 'seal_input') { const err = sealInput(room, player, msg); if (err) fail(ws, err); return; }
+  if (msg.type === 'seal_cancel') {
+    const ch = room.sealChallenge;
+    if (ch && ch.ownerId === player.id) { clearTimeout(ch.timer); room.sealChallenge = null; log(room, '👐 أُلغيت الأختام — اختر حركة أخرى.', '👐 Seals cancelled — pick another move.'); armTurnTimer(room); broadcast(room); }
+    return;
+  }
   if (msg.type === 'rematch') {
     if (room.phase !== 'finished') return fail(ws, 'المعركة لم تنتهِ بعد.');
     player.ready = true;
@@ -861,6 +923,7 @@ function handleDisconnect(ws) {
   const player = room.players.find(p => p.id === session.playerId);
   if (!player || player.ws !== ws) return;
   player.connected = false; player.ws = null;
+  if (room.sealChallenge && room.sealChallenge.ownerId === player.id) { clearTimeout(room.sealChallenge.timer); room.sealChallenge = null; armTurnTimer(room); }
   room.lastActivity = Date.now();
   log(room, `📴 انقطع اتصال ${player.name}. بانتظار عودته...`, `📴 ${player.name} disconnected. Waiting for return...`);
   broadcast(room);
@@ -905,4 +968,4 @@ if (require.main === module) {
     server.listen(PORT, () => console.log(`🥷 SHINOBI LEGENDS listening on http://localhost:${PORT} (storage: ${mode})`));
   });
 }
-module.exports = { server, rooms, SKILLS, COMPANIONS, SOLO_MISSIONS, DIFFICULTIES, NPC_TEAM_ENEMIES, ELEMENT_BEATS, elementAdvantage, ARENA_BY_MISSION };
+module.exports = { server, rooms, SKILLS, COMPANIONS, SOLO_MISSIONS, DIFFICULTIES, NPC_TEAM_ENEMIES, ELEMENT_BEATS, elementAdvantage, ARENA_BY_MISSION, SEALS, sealRating, randomSealSequence };

@@ -207,3 +207,10 @@
 - القصة: بطاقة مشهد سينمائية لكل فصل (مكان + راوٍ + هدف)، حوار أكبر مع تمييز كلام البطل، قرار/اختيار قبل القتال مع ردّ عاطفي، شريط تقدم الفصل، نهايات إنجليزية كاملة + خطاف الفصل التالي. الاختيارات تغيّر الكلام لا المكافآت.
 - الاختبارات: 84 فحصًا ناجحًا (5 جديدة للوضوح). لم يُنشر بعد — بانتظار الرفع والتحقق الحي وتجربة مونير على آيفونه.
 - بصراحة: أيدي الأختام ما زالت SVG أصلية مصممة (ليست إطارات مرسومة يدويًا)، والوضعيات لغير الأبطال تحويلات CSS، والحفظ الدائم لم يُفعَّل بعد.
+
+## Phase 1 (2026-12-25) — audit + seals/UI/HP + open-world alpha prototype
+- Audit report: `AUDIT_PHASE1.md` (P0 none; P1 seals display-only fixed, permanent DB still not activated, disabled-reason/double-tap fixed).
+- Interactive hand seals: server random sequence (12 seals), input validation, timer, Perfect/Great/Good/Failed power multiplier, cancel; auto-battle answers seals.
+- Battle UI uniform circular bottom bar, HP green/yellow/red + %, disabled reasons, action lock, effects toggle.
+- Open World Alpha (`public/world.js`): side-scrolling village + training forest, jump/double-jump/chakra dash, camera/parallax, NPC dialogue, gate transfer, forest foes hand off to existing solo battles. Real-player world presence NOT yet (later phase).
+- Backup: `backup-phase1-20261225/`. Tests: ALL PASSED. Not deployed by subagent; parent uploads changed files: server.js, public/app.js, public/style.css, public/index.html, public/world.js, test/multiplayer.test.js, AUDIT_PHASE1.md, SHINOBI_LEGENDS_STATUS.md.
