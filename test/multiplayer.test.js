@@ -495,6 +495,22 @@ async function main() {
     check('redeem celebration + rarity frames',
       metaJs.includes('showRedeemCelebration') && metaJs.includes('Congratulations') && cssTxt.includes('rarity-mythic') && cssTxt.includes('data-arena'));
     check('painted arena backgrounds exist + wired by mission', ['arena-temple.webp','arena-rocky.webp','arena-festival.webp'].every(f=>fsx.existsSync(path.join(pub,'assets',f))) && clientJs.includes('ARENA_ART') && clientJs.includes('arena-festival.webp'));
+    // clarity update 2026-12-25: seals/combat/skills/training/story readability
+    const indexHtml = fsx.readFileSync(path.join(pub, 'index.html'), 'utf8');
+    check('seals: counter, progress bar, skill name, slower readable sequence, release flash',
+      indexHtml.includes('sealProgressFill') && indexHtml.includes('sealCount') && indexHtml.includes('sealSkill') &&
+      clientJs.includes('seal-flash') && clientJs.includes('await sleep(470)') && cssTxt.includes('sealPopClear'));
+    check('combat clarity: acting/target highlights, turn arrow, objective, wind-up, big damage',
+      clientJs.includes('acting-now') && clientJs.includes('targeted-now') && clientJs.includes('turn-arrow') &&
+      clientJs.includes('battleObjective') && clientJs.includes('windup') && cssTxt.includes('dmgUpClear') && cssTxt.includes('guidePulse'));
+    check('skills clarity: readable CP cost, cooldown + lock badges, larger picture icons',
+      clientJs.includes('lock-badge') && clientJs.includes('🔵') && cssTxt.includes('.act .cooldown') && cssTxt.includes('width:72px;height:72px'));
+    check('training guidance: step hints, progress dots, teacher stage, pulsing required button',
+      clientJs.includes('tut-hint') && clientJs.includes('tut-dot') && clientJs.includes('guide-pulse') &&
+      clientJs.includes('المرحلة 2: ضد المعلم رينجي') && clientJs.includes('الخطوة 3 من 5'));
+    check('story narration: scene cards, narrator, choice beats, EN outros for all chapters',
+      clientJs.includes('STORY_SCENES') && clientJs.includes('story-narrator') && clientJs.includes('data-choice') &&
+      clientJs.includes('STORY_OUTROS_EN') && (clientJs.match(/placeEn:/g) || []).length >= 10);
     check('smaller reference-scale fighters + pose-fx variants', cssTxt.includes('clamp(66px,12.5vw,128px)') && cssTxt.includes('poseRun') && cssTxt.includes('poseHurt') && cssTxt.includes('poseKick') && clientJs.includes('pose-fx'));
     // live double-boss battle: 2 huge enemies, arena set
     const hunt = new Client('Hunt'); await hunt.connect();
