@@ -86,6 +86,11 @@ const QUESTS = [
   { id: 'weekly-coop', kind: 'weekly', region: 'boss-arena', icon: '🤝', name: 'أخوّة السلاح', nameEn: 'Brothers in Arms', desc: 'انتصر في مهمتين تعاونيتين هذا الأسبوع', descEn: 'Win 2 co-op missions this week', objective: 'win_coop', target: 2, rewards: { xp: 250, gold: 500, item: 'mat-crystal' } },
   { id: 'weekly-pvp', kind: 'weekly', region: 'training', icon: '🏆', name: 'سلسلة الانتصارات', nameEn: 'Win Streak', desc: 'انتصر في 5 معارك أرينا هذا الأسبوع', descEn: 'Win 5 arena battles this week', objective: 'win_pvp', target: 5, rewards: { xp: 300, gold: 600 } },
   { id: 'repeat-patrol', kind: 'repeatable', region: 'bamboo', icon: '🔁', name: 'دورية الغابة', nameEn: 'Forest Patrol', desc: 'العب معركة واحدة (قابلة للتكرار)', descEn: 'Play 1 battle (repeatable)', objective: 'battles', target: 1, rewards: { xp: 25, gold: 45 } },
+  { id: 'train-1', kind: 'training', region: 'training', icon: '🏫', name: 'تدريب الأكاديمية', nameEn: 'Academy Training', desc: 'العب معركة تدريب واحدة', descEn: 'Play 1 training battle', objective: 'training', target: 1, rewards: { xp: 35, gold: 60 } },
+  { id: 'online-1', kind: 'online', region: 'village', icon: '🌐', name: 'روح الأونلاين', nameEn: 'Online Spirit', desc: 'العب معركة أونلاين واحدة', descEn: 'Play 1 online battle', objective: 'online_battle', target: 1, rewards: { xp: 70, gold: 120 } },
+  { id: 'clan-1', kind: 'clan', region: 'village', icon: '🛡️', name: 'وفاء العشيرة', nameEn: 'Clan Loyalty', desc: 'انتصر مرة وأنت في عشيرة', descEn: 'Win once while in a clan', objective: 'clan_win', target: 1, rewards: { xp: 80, gold: 150 } },
+  { id: 'explore-1', kind: 'exploration', region: 'bamboo', icon: '🌿', name: 'مستكشف العالم', nameEn: 'World Explorer', desc: 'اجمع 3 عناصر من العالم المفتوح', descEn: 'Collect 3 open-world items', objective: 'world_collect', target: 3, rewards: { xp: 90, gold: 160 } },
+  { id: 'seals-perfect', kind: 'training', region: 'training', icon: '👐', name: 'أختام مثالية', nameEn: 'Perfect Seals', desc: 'نفّذ سلسلة أختام بتقييم Perfect مرة', descEn: 'Execute a Perfect seal chain once', objective: 'perfect_seals', target: 1, rewards: { xp: 80, gold: 140 } },
   { id: 'boss-weekly', kind: 'boss', region: 'dungeon', icon: '💀', name: 'صياد الزعماء', nameEn: 'Boss Hunter', desc: 'اهزم الزعيم مرتين', descEn: 'Defeat the boss twice', objective: 'boss_kill', target: 2, rewards: { xp: 350, gold: 800, item: 'mat-dragon' } },
 ];
 const ACHIEVEMENTS = [
@@ -96,6 +101,10 @@ const ACHIEVEMENTS = [
   { id: 'pvp-5', icon: '⚔️', name: 'مبارز', nameEn: 'Duelist', stat: 'pvpWins', target: 5, rewards: { gold: 350 }, title: 'المبارز', titleEn: 'The Duelist' },
   { id: 'battles-25', icon: '🎖️', name: 'محارب مخضرم', nameEn: 'Veteran', stat: 'battles', target: 25, rewards: { gold: 500 }, title: 'المخضرم', titleEn: 'The Veteran' },
   { id: 'rich-1000', icon: '💰', name: 'ثري القرية', nameEn: 'Village Rich', stat: 'goldEarned', target: 1000, rewards: { gold: 200 }, title: 'الثري', titleEn: 'The Wealthy' },
+  { id: 'perfect-seals', icon: '👐', name: 'أيدي البرق', nameEn: 'Lightning Hands', stat: 'perfectSeals', target: 1, rewards: { gold: 200 }, title: 'سيد الأختام', titleEn: 'Seal Master' },
+  { id: 'clan-join', icon: '🛡️', name: 'ابن العشيرة', nameEn: 'Clan Member', stat: 'clanJoined', target: 1, rewards: { gold: 150 }, title: 'ابن العشيرة', titleEn: 'Clanborn' },
+  { id: 'chapter-1', icon: '📖', name: 'أول فصل', nameEn: 'First Chapter', stat: 'chapters', target: 1, rewards: { gold: 150 }, title: 'راوي الأسطورة', titleEn: 'Legend Teller' },
+  { id: 'explorer', icon: '🌍', name: 'المستكشف', nameEn: 'Explorer', stat: 'worldCollects', target: 5, rewards: { gold: 250 }, title: 'المستكشف', titleEn: 'The Explorer' },
   { id: 'summoner', icon: '🐉', name: 'المستدعي', nameEn: 'Summoner', stat: 'summonUses', target: 3, rewards: { gold: 250 }, title: 'سيد الوحوش', titleEn: 'Beast Master' },
 ];
 const nowMs = Date.now();
@@ -163,6 +172,20 @@ async function persistPg() {
     'INSERT INTO shinobi_state (id, data, updated_at) VALUES (1, $1::jsonb, now()) ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = now()',
     [JSON.stringify(db)]);
 }
+let lastBackupAt = 0;
+function backupDb() {
+  // Safe backup: file mode keeps a timestamped copy + .bak; Postgres keeps row id=2.
+  try {
+    if (pgPool) { pgPool.query('INSERT INTO shinobi_state (id, data, updated_at) VALUES (2, $1::jsonb, now()) ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = now()', [JSON.stringify(db)]).catch(e => console.error('backup failed', e.message)); }
+    else {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+      const stamp = new Date().toISOString().slice(0, 10);
+      fs.writeFileSync(path.join(DATA_DIR, 'db-backup-' + stamp + '.json'), JSON.stringify(db));
+    }
+    lastBackupAt = Date.now();
+  } catch (e) { console.error('backup failed', e.message); }
+}
+setInterval(backupDb, 6 * 3600 * 1000).unref();
 function saveDb() {
   if (saveTimer) return;
   saveTimer = setTimeout(() => {
@@ -170,6 +193,7 @@ function saveDb() {
     if (pgPool) { persistPg().catch(e => console.error('db save failed', e.message)); return; }
     try {
       fs.mkdirSync(DATA_DIR, { recursive: true });
+      try { if (fs.existsSync(DB_FILE)) fs.copyFileSync(DB_FILE, DB_FILE + '.bak'); } catch {}
       const tmp = DB_FILE + '.tmp';
       fs.writeFileSync(tmp, JSON.stringify(db));
       fs.renameSync(tmp, DB_FILE);
@@ -205,10 +229,21 @@ function defaultAccount(username) {
     summons: { owned: {}, equipped: null },
     daily: { lastClaim: null, streak: 0 }, eventsClaimed: [],
     settings: { musicVol: 0.7, sfxVol: 0.9, muted: false, quality: 'high', animations: true, lang: 'ar', notifications: true },
-    stats: { battles: 0, bossKills: 0, coopWins: 0, pvpWins: 0, goldEarned: 0, summonUses: 0 },
+    stats: { battles: 0, bossKills: 0, coopWins: 0, pvpWins: 0, goldEarned: 0, summonUses: 0, perfectSeals: 0, clanJoined: 0, chapters: 0, worldCollects: 0 },
+    season: { key: null, wins: 0, points: 0, claimed: [] }, clanRewardClaims: [],
     rewardedBattles: [], redeemedCodes: [],
   };
 }
+function ensureAccount(a) {
+  if (!a) return a;
+  a.stats = Object.assign({ battles: 0, bossKills: 0, coopWins: 0, pvpWins: 0, goldEarned: 0, summonUses: 0, perfectSeals: 0, clanJoined: 0, chapters: 0, worldCollects: 0 }, a.stats || {});
+  a.season = a.season || { key: null, wins: 0, points: 0, claimed: [] };
+  a.clanRewardClaims = a.clanRewardClaims || [];
+  a.quests = a.quests || { active: {}, completed: [], history: [] };
+  a.rewardedBattles = a.rewardedBattles || [];
+  return a;
+}
+const seasonKey = () => new Date().toISOString().slice(0, 7); // monthly season
 function accountById(id) { return Object.values(db.accounts).find(a => a.id === id) || null; }
 const online = new Map(); // accountId -> Set<ws>
 function isOnline(id) { const s = online.get(id); return !!(s && s.size); }
@@ -236,7 +271,8 @@ function publicAccount(a) {
 }
 function publicClan(c) {
   return {
-    id: c.id, name: c.name, leaderId: c.leaderId, createdAt: c.createdAt, level: c.level || 1,
+    id: c.id, name: c.name, leaderId: c.leaderId, createdAt: c.createdAt, level: 1 + Math.floor((c.points || 0) / 500), points: c.points || 0,
+    activity: (c.activity || []).slice(-20),
     members: c.members.map(m => { const a = accountById(m.id); return { id: m.id, role: m.role, name: a ? a.character.name : '?', username: a ? a.username : '?', level: a ? levelOf(a.xp) : 1, online: isOnline(m.id) }; }),
     chat: (c.chat || []).slice(-30),
   };
@@ -320,6 +356,7 @@ function questProgress(a, objective, amount) {
 
 // ---------------- matchmaking ----------------
 const queues = { casual: [], ranked: [] };
+const clampLevelSafe = v => { const n = parseInt(v, 10); return Number.isFinite(n) ? Math.min(20, Math.max(1, n)) : 1; };
 
 // ---------------- main handler ----------------
 // ctx: { send, fail, createRoom, sanitizePlayer, broadcast, publicState, log }
@@ -328,7 +365,7 @@ function handle(ws, msg, ctx) {
   const metaTypes = ['auth_register', 'auth_login', 'auth_logout', 'auth_resume', 'meta', 'matchmake', 'matchmake_cancel'];
   if (!metaTypes.includes(type)) return false;
   const err = m => { ctx.fail(ws, m); return true; };
-  const me = () => (ws.accountId ? accountById(ws.accountId) : null);
+  const me = () => (ws.accountId ? ensureAccount(accountById(ws.accountId)) : null);
   const replyAccount = (extra) => {
     const a = me();
     ctx.send(ws, Object.assign({ type: 'account', account: a ? publicAccount(a) : null, catalogs: catalogs() }, extra || {}));
@@ -369,11 +406,13 @@ function handle(ws, msg, ctx) {
     return replyAccount({ token });
   }
   if (type === 'auth_login') {
+    ws._loginFails = (ws._loginFails || []).filter(t => Date.now() - t < 60000);
+    if (ws._loginFails.length >= 8) return err('محاولات دخول كثيرة — انتظر دقيقة.');
     const key = String(msg.username || '').trim().toLowerCase();
     const a = db.accounts[key];
     if (!a) return err('الحساب غير موجود.');
     const hash = hashPassword(String(msg.password || ''), a.salt);
-    if (!crypto.timingSafeEqual(Buffer.from(hash), Buffer.from(a.passHash))) return err('كلمة السر غير صحيحة.');
+    if (!crypto.timingSafeEqual(Buffer.from(hash), Buffer.from(a.passHash))) { (ws._loginFails = ws._loginFails || []).push(Date.now()); return err('كلمة السر غير صحيحة.'); }
     const token = bindSession(a);
     return replyAccount({ token });
   }
@@ -409,11 +448,14 @@ function handle(ws, msg, ctx) {
     if (ranked && !a) return err('المباريات المصنفة تحتاج حسابًا.');
     for (const k of Object.keys(queues)) queues[k] = queues[k].filter(q => q.ws !== ws && q.ws.readyState === 1);
     const queue = ranked ? queues.ranked : queues.casual;
-    const opponent = queue.find(q => !a || q.accountId !== a.id);
+    const myLevel = a ? levelOf(a.xp) : clampLevelSafe(msg.player && msg.player.level);
+    const myRating = a ? a.rating : 1000;
+    const opponent = queue.find(q => (!a || q.accountId !== a.id) &&
+      (Date.now() - q.at > 20000 || (Math.abs((q.rating || 1000) - myRating) <= 250 && Math.abs((q.level || 1) - myLevel) <= 4)));
     const myPlayer = ctx.sanitizePlayer(msg.player || {});
     attachToPlayer(ws, myPlayer);
     if (!opponent) {
-      queue.push({ ws, player: myPlayer, accountId: a ? a.id : null, rating: a ? a.rating : 1000, at: Date.now() });
+      queue.push({ ws, player: myPlayer, accountId: a ? a.id : null, rating: a ? a.rating : 1000, level: myLevel, at: Date.now() });
       ctx.send(ws, { type: 'matchmaking', status: 'waiting', mode: ranked ? 'ranked' : 'casual' });
       return true;
     }
@@ -428,6 +470,27 @@ function handle(ws, msg, ctx) {
     ctx.log(room, ranked ? '🏆 مباراة مصنفة! بالتوفيق للفريقين.' : '⚔️ مباراة ودية عبر البحث عن خصم!');
     ctx.send(opponent.ws, { type: 'room_created', code: room.code, playerId: opponent.player.id, state: ctx.publicState(room) });
     ctx.send(ws, { type: 'joined', code: room.code, playerId: myPlayer.id, state: ctx.publicState(room) });
+    ctx.broadcast(room);
+    return true;
+  }
+
+  if (type === 'meta' && msg.action === 'pvp_challenge_accept') {
+    const a = me();
+    if (!a) return err('سجّل دخولك أولًا.');
+    const challenger = accountById(msg.targetId);
+    const challengerWs = challenger && online.has(challenger.id) ? [...online.get(challenger.id)].find(x => x.readyState === 1) : null;
+    if (!challenger || !challengerWs) return err('المتحدي لم يعد متصلًا.');
+    const mkPlayer = (sock, acc) => { const pl = ctx.sanitizePlayer({ name: acc.character.name, gender: acc.character.gender, element: acc.character.element, color: acc.character.color, level: levelOf(acc.xp), team: acc.character.team }); const saved = sock.accountId; sock.accountId = acc.id; attachToPlayer(sock, pl); sock.accountId = saved; pl.ws = sock; return pl; };
+    const p1 = mkPlayer(challengerWs, challenger);
+    const room = ctx.createRoom('arena', p1);
+    room.ranked = !!msg.ranked;
+    const p2 = mkPlayer(ws, a);
+    room.players.push(p2);
+    challengerWs.session = { code: room.code, playerId: p1.id };
+    ws.session = { code: room.code, playerId: p2.id };
+    ctx.log(room, `⚔️ تحدّي PvP: ${challenger.character.name} ضد ${a.character.name}!`, `⚔️ PvP challenge: ${challenger.character.name} vs ${a.character.name}!`);
+    ctx.send(challengerWs, { type: 'room_created', code: room.code, playerId: p1.id, state: ctx.publicState(room) });
+    ctx.send(ws, { type: 'joined', code: room.code, playerId: p2.id, state: ctx.publicState(room) });
     ctx.broadcast(room);
     return true;
   }
@@ -644,7 +707,8 @@ function handle(ws, msg, ctx) {
       const name = String(msg.name || '').trim().slice(0, 24);
       if (name.length < 3) return err('اسم العشيرة 3 أحرف على الأقل.');
       if (Object.values(db.clans).some(c => c.name.toLowerCase() === name.toLowerCase())) return err('اسم العشيرة محجوز.');
-      const clan = { id: uid(), name, leaderId: a.id, createdAt: Date.now(), level: 1, members: [{ id: a.id, role: 'leader' }], invites: [], chat: [] };
+      const clan = { id: uid(), name, leaderId: a.id, createdAt: Date.now(), level: 1, points: 0, activity: [{ text: `🛡️ أُنشئت العشيرة بواسطة ${a.character.name}`, at: Date.now() }], members: [{ id: a.id, role: 'leader' }], invites: [], chat: [] };
+      a.stats.clanJoined = Math.max(1, a.stats.clanJoined || 0); checkAchievements(a, ctx);
       db.clans[clan.id] = clan;
       a.clanId = clan.id;
       return done();
@@ -669,10 +733,12 @@ function handle(ws, msg, ctx) {
       clan.invites = clan.invites.filter(id => id !== a.id);
       clan.members.push({ id: a.id, role: 'member' });
       a.clanId = clan.id;
+      clan.activity = (clan.activity || []).concat({ text: `👋 انضم ${a.character.name} إلى العشيرة`, at: Date.now() }).slice(-50);
+      a.stats.clanJoined = Math.max(1, a.stats.clanJoined || 0); checkAchievements(a, ctx);
       return done();
     }
     case 'clan_list': {
-      ctx.send(ws, { type: 'clan_list', clans: Object.values(db.clans).slice(0, 20).map(c => ({ id: c.id, name: c.name, members: c.members.length, level: c.level || 1, invited: c.invites.includes(a.id) })) });
+      ctx.send(ws, { type: 'clan_list', clans: Object.values(db.clans).sort((x, y) => (y.points || 0) - (x.points || 0)).slice(0, 20).map((c, i) => ({ rank: i + 1, id: c.id, name: c.name, members: c.members.length, level: 1 + Math.floor((c.points || 0) / 500), points: c.points || 0, invited: c.invites.includes(a.id) })) });
       return true;
     }
     case 'clan_leave': {
@@ -757,6 +823,41 @@ function handle(ws, msg, ctx) {
       a.equippedTitle = msg.title || null;
       return done();
     }
+    case 'clan_reward_claim': {
+      const clan = a.clanId && db.clans[a.clanId];
+      if (!clan) return err('لست في عشيرة.');
+      const wk = weekKey();
+      if ((clan.points || 0) < 100) return err('عشيرتك تحتاج 100 نقطة على الأقل لمكافأة الأسبوع.');
+      if (a.clanRewardClaims.includes(wk)) return err('استلمت مكافأة العشيرة هذا الأسبوع.');
+      a.clanRewardClaims.push(wk);
+      grantRewards(a, { gold: 200, xp: 60 });
+      clan.activity = (clan.activity || []).concat({ text: `🎁 ${a.character.name} استلم مكافأة العشيرة الأسبوعية`, at: Date.now() }).slice(-50);
+      return done();
+    }
+    case 'pvp_challenge': {
+      const target = accountById(msg.targetId);
+      if (!target || target.id === a.id) return err('لاعب غير موجود.');
+      if (!isOnline(target.id)) return err('اللاعب غير متصل الآن.');
+      if (target.blocked.includes(a.id)) return err('لا يمكن تحدي هذا اللاعب.');
+      pushToAccount(target.id, { type: 'pvp_challenge', from: a.id, fromName: a.character.name, level: levelOf(a.xp), rating: a.rating }, ctx);
+      ctx.send(ws, { type: 'notify', text: '⚔️ أُرسل التحدي', textEn: '⚔️ Challenge sent' });
+      return true;
+    }
+    case 'pvp_challenge_reject': {
+      const target = accountById(msg.targetId);
+      if (target) pushToAccount(target.id, { type: 'notify', text: `❌ ${a.character.name} رفض التحدي`, textEn: `❌ ${a.character.name} declined the challenge` }, ctx);
+      return true;
+    }
+    case 'season_claim': {
+      const sk = seasonKey();
+      if (a.season.key !== sk) { a.season = { key: sk, wins: 0, points: 0, claimed: [] }; }
+      const tiers = [{ points: 100, gold: 300 }, { points: 300, gold: 800 }, { points: 600, gold: 1800 }];
+      const tier = tiers.find(t => a.season.points >= t.points && !a.season.claimed.includes(t.points));
+      if (!tier) return err('لا مكافأة موسمية جاهزة بعد (100/300/600 نقطة).');
+      a.season.claimed.push(tier.points);
+      grantRewards(a, { gold: tier.gold, xp: 80 });
+      return done();
+    }
     case 'leaderboard': {
       const top = Object.values(db.accounts).sort((x, y) => y.rating - x.rating).slice(0, 20).map(publicProfile);
       ctx.send(ws, { type: 'leaderboard', top });
@@ -808,10 +909,25 @@ function onBattleFinish(room, ctx) {
     grantRewards(a, { xp, gold });
     a.stats.battles += 1;
     questProgress(a, 'battles', 1);
+    if (room.sealPerfect) { a.stats.perfectSeals += room.sealPerfect; questProgress(a, 'perfect_seals', room.sealPerfect); }
+    if (room.missionId === 'training' || room.missionId === 'teacher') questProgress(a, 'training', 1);
+    if (room.mode === 'arena' || room.mode === 'coop') questProgress(a, 'online_battle', 1);
+    if (won && a.clanId && db.clans[a.clanId]) {
+      const clan = db.clans[a.clanId];
+      clan.points = (clan.points || 0) + 25;
+      clan.activity = (clan.activity || []).concat({ text: `🏆 ${a.character.name} انتصر (+25 نقطة عشيرة)`, at: Date.now() }).slice(-50);
+      questProgress(a, 'clan_win', 1);
+    }
+    if (room.mode === 'arena') {
+      const sk = seasonKey();
+      if (a.season.key !== sk) a.season = { key: sk, wins: 0, points: 0, claimed: [] };
+      a.season.points += won ? 30 : 10;
+      if (won) a.season.wins += 1;
+    }
     if (won) {
       a.wins += 1;
       questProgress(a, 'win_any', 1);
-      if (room.mode === 'coop') { a.stats.coopWins += 1; questProgress(a, 'win_coop', 1); a.stats.bossKills += 1; questProgress(a, 'boss_kill', 1); } else if (room.mode === 'solo' && room.missionId === 'zaroth') { a.stats.bossKills += 1; questProgress(a, 'boss_kill', 1); }
+      if (room.mode === 'coop') { a.stats.coopWins += 1; questProgress(a, 'win_coop', 1); a.stats.bossKills += 1; questProgress(a, 'boss_kill', 1); } else if (room.mode === 'solo' && ['zaroth','dragon','oni','hunt-wolf','hunt-oni','hunt-dragon','hunt-duo'].includes(room.missionId)) { a.stats.bossKills += 1; questProgress(a, 'boss_kill', 1); }
       else { a.stats.pvpWins += 1; questProgress(a, 'win_pvp', 1); }
     } else a.losses += 1;
     if (room.mode === 'arena') {
@@ -881,4 +997,15 @@ function summonAction(room, player, fighter, target, allies, helpers) {
   return null;
 }
 
-module.exports = { handle, attachToPlayer, onBattleFinish, onDisconnect, summonAction, catalogs, equipBonuses, redeemForAccount, REDEEM_CODES, initDb, dbStatus: () => dbMode, _db: () => db };
+function grantWorldReward(ws, rewards) {
+  const a = ws.accountId ? ensureAccount(accountById(ws.accountId)) : null;
+  if (!a) return false; // guests get the toast; client adds guest profile rewards
+  grantRewards(a, rewards);
+  a.stats.worldCollects += 1;
+  questProgress(a, 'world_collect', 1);
+  checkAchievements(a, null);
+  saveDb();
+  return true;
+}
+
+module.exports = { grantWorldReward, backupDb, lastBackupAt: () => lastBackupAt, handle, attachToPlayer, onBattleFinish, onDisconnect, summonAction, catalogs, equipBonuses, redeemForAccount, REDEEM_CODES, initDb, dbStatus: () => dbMode, _db: () => db };

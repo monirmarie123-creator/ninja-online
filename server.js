@@ -159,6 +159,27 @@ const DIFFICULTIES = {
 };
 
 const rooms = new Map();
+const errorLog = []; // ring buffer for connection/battle diagnostics (order 9)
+function logError(where, message) { errorLog.push({ at: Date.now(), where, message: String(message).slice(0, 200) }); if (errorLog.length > 100) errorLog.shift(); console.error('[shinobi]', where, message); }
+// Open-world real presence (server-validated, zone interest management)
+const WORLD_W = 2600;
+const worldPlayers = new Map(); // ws -> presence
+const worldParties = new Map(); // partyId -> {id, leaderWs, members:Set<ws>}
+const worldObjects = [
+  { id:'herb-v1', zone:'village', x:760, kind:'herb', icon:'🌿', name:'عشبة الشاكرا', nameEn:'Chakra Herb', gold:25, xp:10, availableAt:0 },
+  { id:'chest-v1', zone:'village', x:2050, kind:'chest', icon:'🎁', name:'صندوق القرية', nameEn:'Village Chest', gold:90, xp:25, availableAt:0 },
+  { id:'herb-f1', zone:'forest', x:520, kind:'herb', icon:'🌿', name:'عشبة الغابة', nameEn:'Forest Herb', gold:35, xp:15, availableAt:0 },
+  { id:'herb-f2', zone:'forest', x:1780, kind:'herb', icon:'🍄', name:'فطر القمر', nameEn:'Moon Mushroom', gold:45, xp:20, availableAt:0 },
+  { id:'chest-f1', zone:'forest', x:2380, kind:'chest', icon:'💎', name:'كنز الغابة', nameEn:'Forest Treasure', gold:160, xp:45, availableAt:0 },
+];
+let worldDirty = new Set();
+function aiTierFor(room, fighter) {
+  if (fighter && (fighter.kind === 'legendary' || ['boss','dragon','oni'].includes(fighter.artKey))) return 'boss';
+  return (room && room.difficulty) || 'normal'; // easy | normal | hard
+}
+function bossPhaseFor(fighter) { const r = fighter.hp / Math.max(1, fighter.maxHp); return r <= 0.3 ? 3 : r <= 0.6 ? 2 : 1; }
+function isBossFighter(f) { return !!(f && f.isEnemy && (f.kind === 'legendary' || ['boss','dragon','oni'].includes(f.artKey))); }
+
 function randCode() {
   const chars = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
   let code = '';
@@ -207,7 +228,7 @@ function makeFighter(owner, def) {
     level: owner.level,
     maxHp: s.maxHp, hp: s.maxHp, maxChakra: s.maxChakra, chakra: Math.floor(s.maxChakra * 0.7),
     attackPower: s.attack, defense: s.defense, speed: s.speed, crit: s.crit, dodge: s.dodge,
-    loadout: def.isMain ? (owner.loadout || []) : [], isPet: !!def.isPet, petStage: def.petStage || null, isNpc: !!def.isNpc, artKey: def.artKey || null, kind: def.kind || null, potions: 3, defending: false, chargeBonus: false, cooldowns: {}, statuses: {}, alive: true,
+    loadout: def.isMain ? (owner.loadout || []) : [], isPet: !!def.isPet, petStage: def.petStage || null, isNpc: !!def.isNpc, artKey: def.artKey || null, kind: def.kind || null, potions: 3, defending: false, chargeBonus: false, cooldowns: {}, statuses: {}, alive: true, lastAiAction: null, bossPhase: 1, telegraph: false, aiTier: null,
   };
 }
 function applyEquipBonuses(fighter, owner) {
@@ -266,7 +287,7 @@ function buildTeams(room) {
     const playerLevel = room.players[0] ? room.players[0].level : 1;
     const f = makeFighter({ id: 'enemies', level: playerLevel, side: 'enemies' },
       { id: 'enemy-' + mission.key, name: mission.name, nameEn: mission.nameEn, icon: mission.icon, gender: mission.gender, element: mission.element, color: mission.color, role: mission.role, artKey: mission.key, kind: mission.kind || null });
-    f.maxHp = Math.round((mission.hp + playerLevel * 9) * diff.hp);
+    f.maxHp = Math.round((mission.hp + playerLevel * 9) * diff.hp * (1 + Math.max(0, room.players.length - 1) * 0.65)); f.aiTier = aiTierFor(room, f); f.bossPhase = 1;
     f.attackPower = Math.max(5, Math.round((mission.attack + Math.floor(playerLevel / 2)) * diff.attack));
     f.defense = mission.defense; f.speed = mission.speed; f.hp = f.maxHp;
     f.ownerId = null; f.isEnemy = true;
@@ -274,7 +295,7 @@ function buildTeams(room) {
     if (mission.duo) { // double-boss fight: second huge boss joins
       const d = makeFighter({ id: 'enemies', level: playerLevel, side: 'enemies' },
         { id: 'enemy-duo-' + mission.duo, name: 'أوني الظلال', nameEn: 'Shadow Oni', icon: '👹', gender: 'male', element: 'earth', color: '#9d0208', role: 'attacker', artKey: mission.duo, kind: 'legendary' });
-      d.maxHp = Math.round((380 + playerLevel * 9) * diff.hp); d.hp = d.maxHp;
+      d.maxHp = Math.round((380 + playerLevel * 9) * diff.hp); d.hp = d.maxHp; d.aiTier = 'boss';
       d.attackPower = Math.max(5, Math.round((18 + Math.floor(playerLevel / 2)) * diff.attack));
       d.defense = 7; d.speed = 9; d.ownerId = null; d.isEnemy = true;
       room.fighters.push(d);
@@ -286,7 +307,7 @@ function buildTeams(room) {
         { id: 'enemy-' + e.key, name: e.name, nameEn: e.nameEn, icon: e.icon, gender: e.gender, element: e.element, color: e.color, role: e.role, artKey: e.key });
       f.maxHp = e.hp + lvlBonus * 10;
       f.attackPower = e.attack + Math.floor(lvlBonus / 2); f.defense = e.defense; f.speed = e.speed;
-      f.hp = f.maxHp;
+      f.hp = f.maxHp; f.aiTier = aiTierFor(room, f);
       f.ownerId = null; f.isEnemy = true;
       room.fighters.push(f);
     }
@@ -302,7 +323,7 @@ function buildTeams(room) {
         { id: 'enemy-npc-' + j + '-' + e.key, name: e.name, nameEn: e.nameEn, icon: e.icon, gender: e.gender, element: e.element, color: e.color, role: e.role, artKey: e.key });
       f.maxHp = Math.round((150 + playerLevel * 16) * (e.role === 'defender' ? 1.25 : 1));
       f.attackPower = 10 + Math.floor(playerLevel * 1.2);
-      f.hp = f.maxHp;
+      f.hp = f.maxHp; f.aiTier = aiTierFor(room, f);
       f.ownerId = null; f.isEnemy = true;
       room.fighters.push(f);
     });
@@ -316,7 +337,7 @@ function publicFighter(f) {
     color: f.color, role: f.role, level: f.level,
     hp: f.hp, maxHp: f.maxHp, chakra: f.chakra, maxChakra: f.maxChakra,
     attack: f.attackPower, defense: f.defense, speed: f.speed,
-    potions: f.potions, defending: f.defending, chargeBonus: f.chargeBonus,
+    potions: f.potions, defending: f.defending, chargeBonus: f.chargeBonus, isBoss: isBossFighter(f), bossPhase: isBossFighter(f) ? bossPhaseFor(f) : null, telegraph: !!f.telegraph, aiTier: f.aiTier || null,
     cooldowns: f.cooldowns, alive: f.alive,
     statuses: Object.entries(f.statuses).map(([key, v]) => ({ key, icon: STATUS_META[key].icon, name: STATUS_META[key].name, nameEn: STATUS_META[key].nameEn, turns: v.turns, amount: v.amount || 0 })),
   };
@@ -327,7 +348,7 @@ function publicPlayer(p) {
 }
 function publicState(room) {
   return {
-    code: room.code, mode: room.mode, arena: room.arena || 'dojo', elementBeats: ELEMENT_BEATS, npcTeam: room.npcTeam || null, npcEnemies: room.npcEnemies || null, stage: room.stage || 1, missionId: room.missionId || null, difficulty: room.difficulty || 'normal', soloMissions: SOLO_MISSIONS, phase: room.phase, battleId: room.battleId,
+    code: room.code, mode: room.mode, hostId: room.hostId || (room.players[0] && room.players[0].id) || null, maxPlayers: room.maxPlayers || 2, arena: room.arena || 'dojo', elementBeats: ELEMENT_BEATS, npcTeam: room.npcTeam || null, npcEnemies: room.npcEnemies || null, stage: room.stage || 1, missionId: room.missionId || null, difficulty: room.difficulty || 'normal', soloMissions: SOLO_MISSIONS, phase: room.phase, battleId: room.battleId,
     players: room.players.map(publicPlayer),
     fighters: (room.fighters || []).map(publicFighter),
     enemies: (room.fighters || []).filter(f => f.isEnemy).map(publicFighter),
@@ -588,7 +609,7 @@ function enemyAct(room, enemy) {
     setEvent(room, { kind: 'defend', actorId: enemy.id, dummy: true });
     return;
   }
-  const target = targets[randInt(targets.length)];
+  let target = targets[randInt(targets.length)];
   if (enemy.kind === 'teacher') {
     // Teacher fights back gently: light strikes, encouragement, never finishes a weak student.
     if (target.hp <= target.maxHp * 0.3) {
@@ -608,18 +629,99 @@ function enemyAct(room, enemy) {
     setEvent(room, { kind: 'attack', category: 'taijutsu', actorId: enemy.id, targetId: target.id, amount: res.amount, crit: false, dodged: res.dodged, element: enemy.element, teacher: true });
     return;
   }
-  const skills = SKILLS[enemy.element].ninjutsu.filter(s => enemy.chakra >= s.cost && !(enemy.cooldowns[s.id] > 0));
+  // ---- Enemy AI tiers (order 8/15): easy/normal/hard/boss, no hidden-info cheating.
+  // Decisions use only visible battle state: HP, chakra, elements, statuses, cooldowns.
+  const tier = enemy.aiTier || aiTierFor(room, enemy);
+  const allies = room.fighters.filter(f => f.alive && f.side === enemy.side);
+  const hpRatio = enemy.hp / enemy.maxHp;
+  if (tier === 'boss') {
+    const phase = bossPhaseFor(enemy);
+    if (phase !== (enemy.bossPhase || 1)) {
+      enemy.bossPhase = phase;
+      log(room, `👹 ${enemy.name} دخل المرحلة ${phase}! ${phase === 2 ? 'ازدادت سرعته وغضبه.' : 'حالة حرجة — تقنية نهائية قادمة!'}`, `👹 ${enemy.nameEn || enemy.name} entered phase ${phase}! ${phase === 2 ? 'Faster and angrier.' : 'Critical — a final technique is coming!'}`);
+      setEvent(room, { kind: 'boss-phase', actorId: enemy.id, phase, icon: '👹', skillName: 'مرحلة الزعيم ' + phase, skillNameEn: 'Boss Phase ' + phase, element: enemy.element });
+      if (phase >= 2) { enemy.speed += 2; applyStatus(room, enemy, 'atkUp'); }
+      if (phase === 3) enemy.chakra = enemy.maxChakra;
+    }
+    // Telegraph: warn one full turn before the huge hit so player can defend/dodge (defend halves it).
+    if (enemy.telegraph) {
+      enemy.telegraph = false;
+      const ult = SKILLS[enemy.element].ultimate;
+      const res = dealDamage(room, enemy, target, enemy.attackPower * 2.6);
+      log(room, `💥 ${enemy.name} أطلق تقنيته النهائية «${ult.name}» على ${target.name} بقوة ${res.amount}${res.dodged ? ' (تفاداها!)' : ''}!`, `💥 ${enemy.nameEn || enemy.name} unleashed the final technique ${ult.nameEn} on ${target.nameEn || target.name} for ${res.amount}${res.dodged ? ' (dodged!)' : ''}!`);
+      setEvent(room, { kind: 'ultimate', category: 'ultimate', actorId: enemy.id, targetId: target.id, amount: res.amount, crit: res.crit, dodged: res.dodged, advantage: res.advantage || null, element: enemy.element, skillId: ult.id, skillName: ult.name, skillNameEn: ult.nameEn, icon: ult.icon, boss: true });
+      enemy.lastAiAction = 'boss-ultimate';
+      return;
+    }
+    if (phase === 3 && enemy.lastAiAction !== 'boss-warn') {
+      enemy.telegraph = true; enemy.lastAiAction = 'boss-warn';
+      log(room, `⚠️ تحذير! ${enemy.name} يجمع طاقة هائلة — هجوم نهائي في دوره القادم! دافع أو اشحن أو عالج الآن.`, `⚠️ Warning! ${enemy.nameEn || enemy.name} gathers huge energy — final attack next turn! Defend, charge or heal now.`);
+      setEvent(room, { kind: 'boss-warn', actorId: enemy.id, icon: '⚠️', skillName: 'تحذير: هجوم نهائي قادم', skillNameEn: 'Warning: final attack incoming', element: enemy.element });
+      return;
+    }
+  }
+  // Target selection by tier
+  let chosen = target;
+  if (tier === 'normal' || tier === 'hard' || tier === 'boss') {
+    const sorted = [...targets].sort((a, b) => (a.hp / a.maxHp) - (b.hp / b.maxHp));
+    if (tier === 'normal') chosen = rand() < 0.55 ? sorted[0] : targets[randInt(targets.length)];
+    else {
+      // hard/boss: exploit element advantage + finish weak targets (visible info only)
+      chosen = [...targets].sort((a, b) => {
+        const score = f => (f.hp / f.maxHp) - (elementAdvantage(enemy.element, f.element).kind === 'super' ? 0.35 : 0) - (f.defending ? 0.15 : 0) + (f.statuses.shield ? 0.2 : 0);
+        return score(a) - score(b);
+      })[0];
+    }
+  } else if (rand() < 0.3) chosen = targets[randInt(targets.length)]; // easy: tactical mistakes
+  target = chosen;
+  // Heal a hurt ally if support-capable (visible HP only)
+  const hurtAlly = allies.filter(f => f.hp <= f.maxHp * 0.4).sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
+  if (enemy.role === 'support' && hurtAlly && enemy.chakra >= 16 && tier !== 'easy') {
+    enemy.chakra -= 16;
+    const heal = Math.round(hurtAlly.maxHp * 0.28);
+    hurtAlly.hp = Math.min(hurtAlly.maxHp, hurtAlly.hp + heal);
+    log(room, `💚 ${enemy.name} عالج ${hurtAlly.name} واستعاد ${heal} صحة.`, `💚 ${enemy.nameEn || enemy.name} healed ${hurtAlly.nameEn || hurtAlly.name} for ${heal} HP.`);
+    setEvent(room, { kind: 'support', actorId: enemy.id, targetId: hurtAlly.id, amount: heal, mode: 'heal', icon: '💚', skillName: 'علاج العدو', skillNameEn: 'Enemy Heal', element: enemy.element });
+    enemy.lastAiAction = 'heal'; return;
+  }
+  // Defend when low (normal+), charge when chakra-starved
+  if (tier !== 'easy' && hpRatio <= 0.28 && enemy.lastAiAction !== 'defend' && rand() < (tier === 'boss' ? 0.35 : 0.55)) {
+    enemy.defending = true; enemy.chakra = Math.min(enemy.maxChakra, enemy.chakra + 10);
+    log(room, `🛡️ ${enemy.name} اتخذ وضعية الدفاع.`, `🛡️ ${enemy.nameEn || enemy.name} took a defensive stance.`);
+    setEvent(room, { kind: 'defend', actorId: enemy.id, element: enemy.element });
+    enemy.lastAiAction = 'defend'; return;
+  }
+  const skills = SKILLS[enemy.element].ninjutsu.filter(sk => enemy.chakra >= sk.cost && !(enemy.cooldowns[sk.id] > 0) && enemy.level >= sk.level - 2);
   const tai = SKILLS[enemy.element].taijutsu;
-  if (rand() < 0.25 && enemy.chakra >= tai.cost && !(enemy.cooldowns[tai.id] > 0)) {
+  if (!skills.length && enemy.chakra < tai.cost && enemy.lastAiAction !== 'charge' && tier !== 'easy') {
+    const gain = Math.round(enemy.maxChakra * 0.45);
+    enemy.chakra = Math.min(enemy.maxChakra, enemy.chakra + gain); enemy.chargeBonus = true;
+    log(room, `💪 ${enemy.name} شحن الشاكرا (+${gain}).`, `💪 ${enemy.nameEn || enemy.name} charged chakra (+${gain}).`);
+    setEvent(room, { kind: 'charge', actorId: enemy.id, amount: gain, element: enemy.element });
+    enemy.lastAiAction = 'charge'; return;
+  }
+  // Action choice, avoiding repeating the same action consecutively
+  const options = [];
+  if (skills.length) options.push({ kind: 'ninjutsu', w: tier === 'easy' ? 0.3 : tier === 'normal' ? 0.5 : 0.65 });
+  if (enemy.chakra >= tai.cost && !(enemy.cooldowns[tai.id] > 0)) options.push({ kind: 'taijutsu', w: 0.3 });
+  options.push({ kind: 'attack', w: tier === 'easy' ? 0.55 : 0.25 });
+  let pool = options.filter(o => o.kind !== enemy.lastAiAction);
+  if (!pool.length) pool = options;
+  const totalW = pool.reduce((sum, o) => sum + o.w, 0);
+  let roll = rand() * totalW, pick = pool[pool.length - 1];
+  for (const o of pool) { roll -= o.w; if (roll <= 0) { pick = o; break; } }
+  enemy.lastAiAction = pick.kind;
+  if (pick.kind === 'taijutsu') {
     enemy.chakra -= tai.cost; enemy.cooldowns[tai.id] = tai.cooldown + 1;
     const res = dealDamage(room, enemy, target, enemy.attackPower * tai.power);
     log(room, `👊 ${enemy.name} ضرب ${target.name} بـ«${tai.name}» بقوة ${res.amount}${res.crit ? ' (نقدي!)' : ''}${res.dodged ? ' (تفادى)' : ''}.`, `👊 ${enemy.nameEn || enemy.name} struck ${target.nameEn || target.name} with ${tai.nameEn} for ${res.amount}.`);
     setEvent(room, { kind: 'skill', category: 'taijutsu', actorId: enemy.id, targetId: target.id, amount: res.amount, crit: res.crit, dodged: res.dodged, advantage: res.advantage || null, element: enemy.element, skillId: tai.id, skillName: tai.name, skillNameEn: tai.nameEn, icon: tai.icon });
-  } else if (skills.length && rand() < 0.55) {
-    const skill = skills[skills.length - 1];
-    enemy.chakra -= skill.cost;
-    enemy.cooldowns[skill.id] = skill.cooldown + 1;
-    const res = dealDamage(room, enemy, target, enemy.attackPower * skill.power);
+  } else if (pick.kind === 'ninjutsu') {
+    // hard/boss pick strongest affordable; easy picks weakest (mistake)
+    const skill = tier === 'easy' ? skills[0] : skills[skills.length - 1];
+    enemy.chakra -= skill.cost; enemy.cooldowns[skill.id] = skill.cooldown + 1;
+    const res = dealDamage(room, enemy, target, enemy.attackPower * skill.power * (enemy.chargeBonus ? 1.25 : 1));
+    enemy.chargeBonus = false;
     log(room, `${skill.icon} ${enemy.name} استخدم «${skill.name}» على ${target.name} بقوة ${res.amount}${res.crit ? ' (نقدي!)' : ''}${res.dodged ? ' (تفادى)' : ''}.`, `${skill.icon} ${enemy.nameEn || enemy.name} used ${skill.nameEn} on ${target.nameEn || target.name} for ${res.amount}${res.crit ? ' (CRIT!)' : ''}${res.dodged ? ' (dodged)' : ''}.`);
     setEvent(room, { kind: 'skill', category: 'ninjutsu', actorId: enemy.id, targetId: target.id, amount: res.amount, crit: res.crit, dodged: res.dodged, advantage: res.advantage || null, element: enemy.element, skillId: skill.id, skillName: skill.name, skillNameEn: skill.nameEn, icon: skill.icon, seals: skill.seals });
     if (!res.dodged && target.alive && skill.status && rand() < (skill.statusChance || 1)) applyStatus(room, target, skill.status);
@@ -629,7 +731,6 @@ function enemyAct(room, enemy) {
     setEvent(room, { kind: 'attack', category: 'taijutsu', actorId: enemy.id, targetId: target.id, amount: res.amount, crit: res.crit, dodged: res.dodged, advantage: res.advantage || null, element: enemy.element });
   }
 }
-
 function skillFor(fighter, action) {
   const cat = SKILLS[fighter.element];
   if (action.type === 'ninjutsu') { const skill = cat.ninjutsu.find(s => s.id === action.skillId) || null; if (skill && fighter.loadout && fighter.loadout.length && !fighter.loadout.includes(skill.id)) return null; return skill; }
@@ -660,7 +761,7 @@ function resolveSealChallenge(room, completed) {
   clearTimeout(ch.timer); room.sealChallenge = null;
   const owner = room.players.find(p => p.id === ch.ownerId);
   if (!owner || room.phase !== 'battle') return;
-  const r = sealRating(ch.errors, Date.now() - ch.startedAt, ch.durationMs, completed);
+  const r = sealRating(ch.errors, Date.now() - ch.startedAt, ch.durationMs, completed); if (r.rating === 'Perfect') room.sealPerfect = (room.sealPerfect || 0) + 1;
   log(room, `👐 أختام ${ch.skillName}: ${r.rating} (أخطاء ${ch.errors}) — قوة ×${r.multiplier}`, `👐 Seals for ${ch.skillNameEn}: ${r.rating} (${ch.errors} errors) — power x${r.multiplier}`);
   const err = applyAction(room, owner, { ...ch.action, sealResolved: true, sealRating: r.rating, sealMultiplier: r.multiplier }, true);
   if (err) { log(room, '⚠️ ' + err, '⚠️ ' + err); armTurnTimer(room); broadcast(room); }
@@ -804,7 +905,7 @@ function applyAction(room, player, action, forced) {
 function createRoom(mode, player, stage, options = {}) {
   const room = {
     code: randCode(), mode: ['coop','solo','team'].includes(mode) ? mode : 'arena', stage: Math.min(6, Math.max(1, stage|0 || 1)), missionId: SOLO_MISSIONS.some(m => m.id === options.missionId) ? options.missionId : null, arena: ARENA_BY_MISSION[options.missionId] || (mode === 'coop' ? 'temple' : mode === 'team' ? 'grass' : 'dojo'), difficulty: DIFFICULTIES[options.difficulty] ? options.difficulty : 'normal', phase: 'lobby',
-    players: [player], fighters: [], turnFighterId: null, turnOwnerId: null,
+    players: [player], hostId: player.id, maxPlayers: 2, fighters: [], turnFighterId: null, turnOwnerId: null,
     turnOrder: [], turnPtr: 0, round: 1, turnTimer: null, turnDeadline: null,
     winner: null, rewards: null, battleId: null, log: [], logEn: [], ranked: false, rewardApplied: false, lastEvent: null,
     pendingEvents: [], eventSeq: 0, lastActivity: Date.now(),
@@ -822,10 +923,156 @@ function cleanupRooms() {
 }
 setInterval(cleanupRooms, 60 * 1000).unref();
 
+
+// ---- Open world presence / party / chat / exploration (server-authoritative) ----
+function publicPresence(pr) { return { id: pr.id, name: pr.name, level: pr.level, element: pr.element, gender: pr.gender, color: pr.color, zone: pr.zone, x: Math.round(pr.x), y: Math.round(pr.y || 0), face: pr.face, state: pr.state, partyId: pr.partyId || null, accountId: pr.accountId || null }; }
+function worldObjectsPublic(zone) { const now = Date.now(); return worldObjects.filter(o => o.zone === zone).map(o => ({ id: o.id, zone: o.zone, x: o.x, kind: o.kind, icon: o.icon, name: o.name, nameEn: o.nameEn, available: o.availableAt <= now })); }
+function sendWorldState(zone) {
+  const players = [...worldPlayers.values()].filter(pr => pr.zone === zone).map(publicPresence);
+  const msg = { type: 'world_state', zone, players, objects: worldObjectsPublic(zone) };
+  for (const [ws, pr] of worldPlayers) if (pr.zone === zone) send(ws, msg);
+}
+setInterval(() => { for (const zone of worldDirty) sendWorldState(zone); worldDirty.clear(); }, 120).unref();
+function partyPublic(party) {
+  if (!party) return null;
+  return { id: party.id, leaderId: (worldPlayers.get(party.leaderWs) || {}).id || null,
+    members: [...party.members].map(ws => worldPlayers.get(ws)).filter(Boolean).map(pr => ({ id: pr.id, name: pr.name, level: pr.level, zone: pr.zone, x: Math.round(pr.x) })) };
+}
+function sendParty(party) { const msg = { type: 'world_party', party: partyPublic(party) }; for (const ws of party.members) send(ws, msg); }
+function leaveWorldParty(ws, notify) {
+  const pr = worldPlayers.get(ws); if (!pr || !pr.partyId) return;
+  const party = worldParties.get(pr.partyId); pr.partyId = null;
+  if (!party) return;
+  party.members.delete(ws);
+  if (party.leaderWs === ws && party.members.size) party.leaderWs = [...party.members][0];
+  if (party.members.size <= 1) { for (const m of party.members) { const mp = worldPlayers.get(m); if (mp) mp.partyId = null; send(m, { type: 'world_party', party: null }); } worldParties.delete(party.id); }
+  else sendParty(party);
+  if (notify) send(ws, { type: 'world_party', party: null });
+  worldDirty.add(pr.zone);
+}
+function handleWorld(ws, msg) {
+  if (!String(msg.type || '').startsWith('world_')) return false;
+  if (msg.type === 'world_join') {
+    const player = sanitizePlayer(msg.player || {});
+    meta.attachToPlayer(ws, player);
+    const pr = { id: uid(), name: player.name, level: player.level, element: player.element, gender: player.gender, color: player.color,
+      zone: 'village', x: 200, y: 0, face: 1, state: 'idle', partyId: null, accountId: player.accountId || null,
+      profile: msg.player || {}, lastMoveAt: Date.now(), lastChatAt: 0, muted: new Set() };
+    const old = worldPlayers.get(ws); if (old) leaveWorldParty(ws, false);
+    worldPlayers.set(ws, pr);
+    send(ws, { type: 'world_joined', id: pr.id, zone: pr.zone, players: [...worldPlayers.values()].filter(x => x.zone === pr.zone).map(publicPresence), objects: worldObjectsPublic(pr.zone) });
+    worldDirty.add(pr.zone);
+    return true;
+  }
+  const pr = worldPlayers.get(ws);
+  if (!pr) { fail(ws, 'ادخل العالم المفتوح أولًا.'); return true; }
+  if (msg.type === 'world_leave') { const zone = pr.zone; leaveWorldParty(ws, false); worldPlayers.delete(ws); worldDirty.add(zone); return true; }
+  if (msg.type === 'world_move') {
+    const now = Date.now(); const dt = Math.max(16, now - pr.lastMoveAt); pr.lastMoveAt = now;
+    const zone = ['village', 'forest'].includes(msg.zone) ? msg.zone : pr.zone;
+    let x = Number(msg.x); if (!Number.isFinite(x)) return true;
+    x = Math.max(40, Math.min(WORLD_W - 40, x));
+    if (zone === pr.zone) { const maxDelta = 0.9 * dt + 60; x = Math.max(pr.x - maxDelta, Math.min(pr.x + maxDelta, x)); } // anti-teleport/speed
+    else { // portal transfer only near gates
+      const nearGate = (pr.zone === 'village' && pr.x > WORLD_W - 320) || (pr.zone === 'forest' && pr.x < 340);
+      if (!nearGate) { logError('world_move', 'zone transfer away from portal rejected'); return true; }
+      worldDirty.add(pr.zone);
+    }
+    pr.zone = zone; pr.x = x; pr.y = Math.max(0, Math.min(400, Number(msg.y) || 0));
+    pr.face = msg.face === -1 ? -1 : 1;
+    pr.state = ['idle', 'walk', 'run', 'jump', 'dash'].includes(msg.state) ? msg.state : 'idle';
+    worldDirty.add(pr.zone);
+    return true;
+  }
+  if (msg.type === 'world_chat') {
+    const now = Date.now();
+    if (now - pr.lastChatAt < 800) { fail(ws, 'تمهّل قبل إرسال رسالة أخرى.'); return true; }
+    const text = String(msg.text || '').trim().slice(0, 200);
+    if (!text) return true;
+    pr.lastChatAt = now;
+    const out = { type: 'world_chat', channel: msg.channel === 'party' ? 'party' : 'world', fromId: pr.id, fromName: pr.name, text, at: now };
+    if (out.channel === 'party') {
+      const party = pr.partyId && worldParties.get(pr.partyId);
+      if (!party) { fail(ws, 'لست في فريق.'); return true; }
+      for (const m of party.members) send(m, out);
+    } else {
+      for (const [ows, opr] of worldPlayers) if (opr.zone === pr.zone && !opr.muted.has(pr.id)) send(ows, out);
+    }
+    return true;
+  }
+  if (msg.type === 'world_mute') { if (msg.targetId) pr.muted.add(String(msg.targetId)); send(ws, { type: 'notify', text: '🔇 كُتم اللاعب', textEn: '🔇 Player muted' }); return true; }
+  if (msg.type === 'world_party_invite') {
+    const targetEntry = [...worldPlayers.entries()].find(([, x]) => x.id === msg.targetId);
+    if (!targetEntry) { fail(ws, 'اللاعب غير موجود في العالم.'); return true; }
+    const [tws, tpr] = targetEntry;
+    if (tpr.partyId) { fail(ws, 'اللاعب في فريق بالفعل.'); return true; }
+    let party = pr.partyId && worldParties.get(pr.partyId);
+    if (!party) { party = { id: uid(), leaderWs: ws, members: new Set([ws]) }; worldParties.set(party.id, party); pr.partyId = party.id; }
+    if (party.members.size >= 4) { fail(ws, 'الفريق ممتلئ (4 كحد أقصى).'); return true; }
+    send(tws, { type: 'world_party_invite', partyId: party.id, fromId: pr.id, fromName: pr.name });
+    send(ws, { type: 'notify', text: '📨 أُرسلت دعوة الفريق', textEn: '📨 Party invite sent' });
+    sendParty(party); worldDirty.add(pr.zone);
+    return true;
+  }
+  if (msg.type === 'world_party_accept') {
+    const party = worldParties.get(String(msg.partyId || ''));
+    if (!party) { fail(ws, 'الدعوة انتهت.'); return true; }
+    if (party.members.size >= 4) { fail(ws, 'الفريق ممتلئ (4 كحد أقصى).'); return true; }
+    leaveWorldParty(ws, false);
+    party.members.add(ws); pr.partyId = party.id;
+    sendParty(party); worldDirty.add(pr.zone);
+    return true;
+  }
+  if (msg.type === 'world_party_reject') {
+    const party = worldParties.get(String(msg.partyId || ''));
+    if (party) send(party.leaderWs, { type: 'notify', text: `❌ ${pr.name} رفض دعوة الفريق`, textEn: `❌ ${pr.name} declined the party invite` });
+    return true;
+  }
+  if (msg.type === 'world_party_leave') { leaveWorldParty(ws, true); return true; }
+  if (msg.type === 'world_party_kick') {
+    const party = pr.partyId && worldParties.get(pr.partyId);
+    if (!party || party.leaderWs !== ws) { fail(ws, 'الطرد لقائد الفريق فقط.'); return true; }
+    const entry = [...worldPlayers.entries()].find(([, x]) => x.id === msg.targetId);
+    if (entry && party.members.has(entry[0])) leaveWorldParty(entry[0], true);
+    return true;
+  }
+  if (msg.type === 'world_collect') {
+    const obj = worldObjects.find(o => o.id === msg.objectId);
+    if (!obj || obj.zone !== pr.zone || Math.abs(obj.x - pr.x) > 150) { fail(ws, 'اقترب من العنصر أولًا.'); return true; }
+    if (obj.availableAt > Date.now()) { fail(ws, 'هذا العنصر جُمع مؤخرًا، سيعود لاحقًا.'); return true; }
+    obj.availableAt = Date.now() + 60000;
+    if (meta.grantWorldReward) meta.grantWorldReward(ws, { gold: obj.gold, xp: obj.xp });
+    send(ws, { type: 'world_collected', objectId: obj.id, name: obj.name, nameEn: obj.nameEn, gold: obj.gold, xp: obj.xp });
+    worldDirty.add(pr.zone);
+    return true;
+  }
+  if (msg.type === 'world_party_battle') {
+    const party = pr.partyId && worldParties.get(pr.partyId);
+    if (!party || party.members.size < 2) { fail(ws, 'تحتاج فريقًا من لاعبين على الأقل لمعركة جماعية.'); return true; }
+    const mission = SOLO_MISSIONS.find(m => m.id === msg.missionId) || SOLO_MISSIONS.find(m => m.id === 'wolf');
+    const memberWs = [...party.members].filter(m => worldPlayers.has(m));
+    const mk = mws => { const mp = worldPlayers.get(mws); const player = sanitizePlayer(mp.profile || {}); meta.attachToPlayer(mws, player); player.ws = mws; return player; };
+    const leader = mk(memberWs[0]);
+    const room = createRoom('solo', leader, mission.stage || 1, { missionId: mission.id });
+    room.maxPlayers = 4; room.partyBattle = true;
+    for (const mws of memberWs.slice(1)) room.players.push(mk(mws));
+    memberWs.forEach((mws, i) => { mws.session = { code: room.code, playerId: room.players[i].id }; send(mws, { type: 'joined', code: room.code, playerId: room.players[i].id, state: publicState(room) }); });
+    log(room, `👥 معركة فريق من العالم المفتوح ضد ${mission.name}!`, `👥 Open-world party battle vs ${mission.nameEn}!`);
+    startBattle(room);
+    return true;
+  }
+  fail(ws, 'طلب عالم غير معروف.'); return true;
+}
+
 const META_CTX = { send, fail, createRoom, sanitizePlayer, broadcast, publicState, log };
 function handleMessage(ws, raw) {
   let msg;
-  try { msg = JSON.parse(raw); } catch { return fail(ws, 'رسالة غير صالحة.'); }
+  try { msg = JSON.parse(raw); } catch { logError('ws', 'invalid JSON'); return fail(ws, 'رسالة غير صالحة.'); }
+  const nowMs = Date.now();
+  ws._msgTimes = (ws._msgTimes || []).filter(t => nowMs - t < 1000);
+  if (ws._msgTimes.length >= 40) { logError('ws', 'rate limit'); return fail(ws, 'رسائل كثيرة بسرعة — تمهّل قليلًا.'); }
+  ws._msgTimes.push(nowMs);
+  if (handleWorld(ws, msg)) return;
   if (meta.handle(ws, msg, META_CTX)) return;
   const session = ws.session || {};
 
@@ -844,7 +1091,8 @@ function handleMessage(ws, raw) {
     const code = String(msg.code || '').trim().toUpperCase();
     const room = rooms.get(code);
     if (!room) return fail(ws, 'الغرفة غير موجودة. تأكد من الرمز.');
-    if (room.players.length >= 2) return fail(ws, 'الغرفة ممتلئة (لاعبان كحد أقصى).');
+    if (room.players.length >= (room.maxPlayers || 2)) return fail(ws, 'الغرفة ممتلئة.');
+    if (room.players.some(p => p.ws === ws)) return fail(ws, 'أنت في هذه الغرفة بالفعل.');
     if (room.phase === 'battle') return fail(ws, 'المعركة بدأت بالفعل في هذه الغرفة.');
     const player = sanitizePlayer(msg.player);
     meta.attachToPlayer(ws, player);
@@ -885,6 +1133,12 @@ function handleMessage(ws, raw) {
     return;
   }
   if (msg.type === 'action') {
+    if (msg.actionId) {
+      player.seenActions = player.seenActions || new Set();
+      if (player.seenActions.has(String(msg.actionId))) { logError('action', 'duplicate actionId ignored'); return; }
+      player.seenActions.add(String(msg.actionId));
+      if (player.seenActions.size > 200) player.seenActions = new Set([...player.seenActions].slice(-100));
+    }
     const err = applyAction(room, player, msg.action || {});
     if (err) fail(ws, err);
     return;
@@ -906,6 +1160,7 @@ function handleMessage(ws, raw) {
   if (msg.type === 'leave' || msg.type === 'flee_room') {
     if (room.phase === 'battle' && (room.mode === 'solo' || room.mode === 'team')) finishBattle(room, 'fled');
     room.players = room.players.filter(p => p.id !== player.id);
+    if (room.hostId === player.id && room.players.length) { room.hostId = room.players[0].id; log(room, `👑 أصبح ${room.players[0].name} مضيف الغرفة.`, `👑 ${room.players[0].name} is now the room host.`); }
     ws.session = {};
     if (room.phase === 'battle') finishBattle(room, (room.mode === 'coop' || room.mode === 'team') ? 'enemies' : (room.players[0] ? room.players[0].id : null));
     else if (room.players.length) broadcast(room);
@@ -917,6 +1172,8 @@ function handleMessage(ws, raw) {
 
 function handleDisconnect(ws) {
   meta.onDisconnect(ws);
+  const wpr = worldPlayers.get(ws);
+  if (wpr) { const zone = wpr.zone; leaveWorldParty(ws, false); worldPlayers.delete(ws); worldDirty.add(zone); }
   const session = ws.session || {};
   const room = rooms.get(session.code);
   if (!room) return;
@@ -930,6 +1187,7 @@ function handleDisconnect(ws) {
   player.disconnectTimer = setTimeout(() => {
     if (player.connected) return;
     room.players = room.players.filter(p => p.id !== player.id);
+    if (room.hostId === player.id && room.players.length) room.hostId = room.players[0].id;
     if (room.phase === 'battle') finishBattle(room, (room.mode === 'coop' || room.mode === 'solo' || room.mode === 'team') ? 'enemies' : (room.players[0] ? room.players[0].id : null));
     else broadcast(room);
   }, RECONNECT_GRACE_MS);
@@ -941,7 +1199,7 @@ const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost');
   if (url.pathname === '/health') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ ok: true, game: 'SHINOBI LEGENDS', rooms: rooms.size, accounts: Object.keys(meta._db().accounts).length, storage: meta.dbStatus(), uptime: Math.round(process.uptime()) }));
+    res.end(JSON.stringify({ ok: true, game: 'SHINOBI LEGENDS', rooms: rooms.size, accounts: Object.keys(meta._db().accounts).length, storage: meta.dbStatus(), worldPlayers: worldPlayers.size, errors: errorLog.length, uptime: Math.round(process.uptime()) }));
     return;
   }
   let filePath = url.pathname === '/' ? '/index.html' : url.pathname;
@@ -968,4 +1226,4 @@ if (require.main === module) {
     server.listen(PORT, () => console.log(`🥷 SHINOBI LEGENDS listening on http://localhost:${PORT} (storage: ${mode})`));
   });
 }
-module.exports = { server, rooms, SKILLS, COMPANIONS, SOLO_MISSIONS, DIFFICULTIES, NPC_TEAM_ENEMIES, ELEMENT_BEATS, elementAdvantage, ARENA_BY_MISSION, SEALS, sealRating, randomSealSequence };
+module.exports = { server, rooms, worldPlayers, worldParties, worldObjects, errorLog, aiTierFor, bossPhaseFor, isBossFighter, SKILLS, COMPANIONS, SOLO_MISSIONS, DIFFICULTIES, NPC_TEAM_ENEMIES, ELEMENT_BEATS, elementAdvantage, ARENA_BY_MISSION, SEALS, sealRating, randomSealSequence };
