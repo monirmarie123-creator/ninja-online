@@ -52,6 +52,11 @@ const MetaUI = (() => {
       $('#joinCodeInput').value = msg.code;
       return true;
     }
+    if (msg.type === 'pvp_challenge') {
+      if (window.confirm(`⚔️ ${msg.fromName} (Lv${msg.level}, 🏆${msg.rating}) ${L('يتحداك في PvP. قبول؟', 'challenges you to PvP. Accept?')}`)) meta('pvp_challenge_accept', { targetId: msg.from });
+      else meta('pvp_challenge_reject', { targetId: msg.from });
+      return true;
+    }
     if (msg.type === 'matchmaking') {
       toast(msg.status === 'waiting' ? L('🔎 جارٍ البحث عن خصم...', '🔎 Searching for opponent...') : L('أُلغي البحث', 'Search cancelled'));
       render();
@@ -62,7 +67,7 @@ const MetaUI = (() => {
 
   function applySettings(s) {
     if (!s) return;
-    document.body.dataset.quality = s.quality || 'high';
+    document.body.dataset.quality = s.quality || 'high'; localStorage.setItem('shinobi-quality', s.quality || 'high'); document.body.classList.toggle('quality-low', s.quality === 'low'); if (s.quality === 'low') document.body.classList.add('fx-off');
     document.body.classList.toggle('no-anim', s.animations === false);
     const q = $('#qualitySel'); if (q) q.value = s.quality || 'high';
     const an = $('#animCheck'); if (an) an.checked = s.animations !== false;
@@ -328,6 +333,7 @@ const MetaUI = (() => {
       ${a.friendsList.map(p => playerRow(p, `
         <button class="chip btn" data-dm="${p.id}">💬 ${L('رسالة', 'Message')}</button>
         <button class="chip btn" data-invite-friend="${p.id}" ${p.online && state ? '' : 'disabled'}>📨 ${L('دعوة لغرفتي', 'Invite to my room')}</button>
+        <button class="chip btn" data-pvp-challenge="${p.id}" ${p.online ? '' : 'disabled'}>⚔️ ${L('تحدي PvP', 'PvP challenge')}</button>
         <button class="chip btn" data-friend-remove="${p.id}">${L('إزالة', 'Remove')}</button>
         <button class="chip btn" data-block="${p.id}">🚫</button>`)).join('') || `<p class="sub">${L('لا أصدقاء بعد. ابحث عن لاعب وأضفه!', 'No friends yet. Search and add one!')}</p>`}
     </div>
@@ -343,13 +349,16 @@ const MetaUI = (() => {
       <h3>🏰 ${L('العشائر', 'Clans')}</h3>
       <button class="chip btn" id="clanListBtn">${L('تحديث القائمة', 'Refresh list')}</button>
       <div class="meta-grid">${clanList.map(c => `<div class="meta-card"><strong>🛡️ ${escapeHtml(c.name)}</strong>
-        <div class="sub">${L('أعضاء', 'Members')} ${c.members} • ${L('مستوى', 'Lv')} ${c.level}</div>
+        <div class="sub">#${c.rank || '-'} • ${L('أعضاء', 'Members')} ${c.members} • ${L('مستوى', 'Lv')} ${c.level} • ⭐ ${c.points || 0} ${L('نقطة', 'pts')}</div>
         ${c.invited ? `<button class="chip btn" data-clan-join="${c.id}">✅ ${L('قبول الدعوة والانضمام', 'Accept invite & join')}</button>` : `<span class="sub">${L('تحتاج دعوة', 'Invite only')}</span>`}
       </div>`).join('')}</div>`;
     }
     const c = a.clan;
     const myRole = (c.members.find(m => m.id === a.id) || {}).role;
-    return `<div class="meta-card"><h3>🛡️ ${escapeHtml(c.name)} • ${L('مستوى', 'Lv')} ${c.level}</h3>
+    return `<div class="meta-card"><h3>🛡️ ${escapeHtml(c.name)} • ${L('مستوى', 'Lv')} ${c.level} • ⭐ ${c.points || 0} ${L('نقطة عشيرة', 'clan points')}</h3>
+      <p class="sub">${L('انتصارات الأعضاء تمنح العشيرة نقاطًا. عند 100 نقطة: مكافأة أسبوعية لكل عضو.', 'Member wins earn clan points. At 100 points: a weekly reward per member.')}</p>
+      <button class="chip btn" data-meta="clan_reward_claim">🎁 ${L('مكافأة العشيرة الأسبوعية', 'Weekly clan reward')}</button>
+      ${(c.activity || []).length ? `<div class="log">${c.activity.slice(-6).map(x => `<div>${escapeHtml(x.text)}</div>`).join('')}</div>` : ''}
       <p class="sub">${L('دورك', 'Your role')}: ${{ leader: L('قائد', 'Leader'), officer: L('ضابط', 'Officer'), member: L('عضو', 'Member') }[myRole] || myRole}</p>
       <div class="meta-grid">${c.members.map(m => `<div class="meta-card"><strong>${m.online ? '🟢' : '⚫'} ${escapeHtml(m.name)}</strong>
         <div class="sub">@${escapeHtml(m.username)} • ${L('مستوى', 'Lv')} ${m.level} • ${m.role}</div>
@@ -392,6 +401,8 @@ const MetaUI = (() => {
     const a = account;
     return `<div class="meta-card"><h3>🏆 ${L('تصنيفي', 'My rating')}: ${a.rating}</h3>
       <p>${L('مصنفة', 'Ranked')}: ✅ ${a.rankedWins} • ❌ ${a.rankedLosses}</p>
+      <p>🏅 ${L('الموسم الحالي', 'Current season')}: ⭐ ${(a.season && a.season.points) || 0} ${L('نقطة', 'points')} • ✅ ${(a.season && a.season.wins) || 0} ${L('انتصار', 'wins')} <button class="chip btn" data-meta="season_claim">🎁 ${L('مكافأة موسمية (100/300/600)', 'Season reward (100/300/600)')}</button></p>
+      <p class="sub">${L('المطابقة تراعي المستوى والتصنيف القريب أولًا.', 'Matchmaking prefers close level and rating first.')}</p>
       <div class="actions">
         <button class="big primary" id="rankedBtn">🏆 ${L('بحث عن مباراة مصنفة', 'Find ranked match')}</button>
         <button class="big" id="casualBtn">⚔️ ${L('بحث عن مباراة ودية', 'Find casual match')}</button>
@@ -465,6 +476,7 @@ const MetaUI = (() => {
     on('[data-report]', el => { const reason = prompt(L('سبب الإبلاغ:', 'Report reason:')); if (reason) meta('report', { targetId: el.dataset.report, reason }); });
     on('[data-dm]', el => { const text = prompt(L('اكتب رسالتك:', 'Type your message:')); if (text) meta('dm', { targetId: el.dataset.dm, text }); });
     on('[data-invite-friend]', el => { if (state) meta('party_invite', { targetId: el.dataset.inviteFriend, code: state.code }); });
+    on('[data-pvp-challenge]', el => meta('pvp_challenge', { targetId: el.dataset.pvpChallenge }));
     const clanCreate = $('#clanCreateBtn');
     if (clanCreate) clanCreate.onclick = () => meta('clan_create', { name: $('#clanName').value });
     const clanListBtn = $('#clanListBtn');

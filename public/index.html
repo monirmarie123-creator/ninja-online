@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>SHINOBI LEGENDS 🥷</title>
-<link rel="stylesheet" href="style.css?v=20261225b">
+<link rel="stylesheet" href="style.css?v=20261225c">
 <link rel="preload" as="image" href="assets/opening-art.webp">
 <link rel="preload" as="image" href="assets/poses/hero-male-idle.webp">
 <link rel="preload" as="image" href="assets/poses/hero-female-idle.webp">
@@ -79,14 +79,14 @@
         </picture>
         <div class="town-shade"></div>
         <div class="town-hud">
-          <img id="lobbyAvatar" src="assets/cut/hero-male.webp" alt="">
+          <img loading="lazy" id="lobbyAvatar" src="assets/cut/hero-male.webp" alt="">
           <div class="town-hud-text">
             <h1 data-i18n="village">قرية ضوء القمر 🌙</h1>
             <div id="lobbyProfile"></div>
           </div>
         </div>
         <button id="weekendBanner" data-lobby="events">🎉 <span id="eventBannerText">مهرجان ضوء القمر: كود MOONLIGHT2026 في المقر 🎁</span></button>
-        <div class="lobby-player" aria-hidden="true"><img id="lobbyChar" src="assets/cut/hero-male.webp" alt=""><span class="player-shadow"></span></div>
+        <div class="lobby-player" aria-hidden="true"><img loading="lazy" id="lobbyChar" src="assets/cut/hero-male.webp" alt=""><span class="player-shadow"></span></div>
         <button class="hotspot" data-lobby="skills" style="--x:17%;--y:25%;--lx:9%;--ly:27%"><span class="hs-icon">🏫</span><span data-i18n="lobbySkills">الأكاديمية والمهارات</span></button>
         <button class="hotspot" data-lobby="world" style="--x:44%;--y:20%;--lx:31%;--ly:23%"><span class="hs-icon">📜</span><span data-i18n="lobbyMissions">غرفة المهام</span></button>
         <button class="hotspot" data-lobby="hq" style="--x:84%;--y:17%;--lx:88%;--ly:23%"><span class="hs-icon">🏯</span><span data-i18n="lobbyHq">المقر والأكواد</span></button>
@@ -187,7 +187,7 @@
     <div id="stage">
       <img class="arena-bg" id="arenaBg" src="assets/arena-bg.webp" alt="" aria-hidden="true"><div class="arena-floor" aria-hidden="true"></div>
       <div id="battleTop"><div id="tutorialBanner" class="hidden"></div>
-        <div id="turnBanner"></div><div id="battleObjective" class="hidden"></div>
+        <div id="bossBar" class="hidden"></div><div id="turnBanner"></div><div id="battleObjective" class="hidden"></div>
         <button id="battleVillageBtn" class="chip btn" type="button">🏠 القرية</button><div id="turnOrderStrip"></div>
         <div id="timerBar"><div id="timerFill"></div></div>
       </div>
@@ -256,6 +256,22 @@
       <canvas id="worldCanvas"></canvas>
       <div id="worldToast" class="hidden"></div>
       <button id="worldExitBtn" class="chip btn" type="button">🏠 القرية</button>
+      <button id="worldMapBtn" class="chip btn" type="button">🗺️ الخريطة</button>
+      <div id="worldPanel">
+        <div id="worldPlayers"></div>
+        <div id="worldPartyInfo"></div>
+        <div id="worldChatLog"></div>
+        <div class="world-chat-row">
+          <select id="worldChatChannel"><option value="world">🌍 عام</option><option value="party">👥 فريق</option></select>
+          <input id="worldChatInput" maxlength="200" placeholder="رسالة... / Message...">
+          <button id="worldChatSend" class="chip btn" type="button">إرسال</button>
+        </div>
+        <div class="world-chat-row">
+          <button id="worldPartyLeave" class="chip btn" type="button">مغادرة الفريق</button>
+          <button id="worldPartyBattle" class="chip btn" type="button">⚔️ معركة فريق ضد ذئب</button>
+        </div>
+      </div>
+      <div id="worldMap" class="hidden"></div>
       <div id="worldControls">
         <button data-w="left" type="button">◀</button><button data-w="right" type="button">▶</button>
         <button data-w="jump" type="button">⬆ قفز</button><button data-w="dash" type="button">💨 داش</button>
@@ -291,9 +307,16 @@
     <button id="loadingRetry" class="big primary hidden" type="button">🔁 إعادة المحاولة / Retry</button>
   </div>
 </div>
+<div id="disconnectBanner" class="hidden">📴 انقطع الاتصال — جارٍ إعادة الاتصال... / Disconnected — reconnecting...</div>
+<div id="tutorialOverlay" class="hidden"><div class="tutorial-card">
+  <h2>🥷 مرحبًا في SHINOBI LEGENDS</h2>
+  <div id="tutorialStepText"></div>
+  <div class="actions"><button id="tutorialNext" class="big primary" type="button">التالي ▶</button>
+  <button id="tutorialSkip" class="big ghost" type="button">تخطي</button></div>
+</div></div>
 <div id="toast" class="hidden"></div>
-<script src="app.js?v=20261225b"></script>
-<script src="world.js?v=20261225b"></script>
-<script src="meta.js?v=20261220b"></script>
+<script src="app.js?v=20261225c"></script>
+<script src="world.js?v=20261225c"></script>
+<script src="meta.js?v=20261225c"></script>
 </body>
 </html>

@@ -51,7 +51,7 @@ function poseFor(f,pose){ return f && f.isMain ? (POSES[f.gender==='female'?'fem
 const ANIM_STATES=['idle','run','punch','kick','hurt','cast','defend','dodge','charge','victory','defeat'];
 function setPose(el,f,pose){ if(!el) return; el.dataset.state=pose; ANIM_STATES.forEach(x=>el.classList.toggle('state-'+x,x===pose)); const img=el.querySelector('.fighter-img'); const src=poseFor(f,pose==='charge'||pose==='defend'?'cast':pose==='dodge'||pose==='victory'?'idle':pose); if(img&&src&&img.getAttribute('src')!==src) img.src=src; }
 const ARENA_ART={temple:'assets/arena-temple.webp',rocky:'assets/arena-rocky.webp',festival:'assets/arena-festival.webp',grass:'assets/arena-bg.webp',dojo:'assets/arena-bg.webp'};
-function preloadArt(){ const urls=[...Object.values(POSES.male),...Object.values(POSES.female),'assets/cut/enemy-bandit.webp','assets/cut/enemy-thief.webp','assets/cut/enemy-pirate.webp','assets/cut/enemy-assassin.webp','assets/cut/enemy-dragon.webp','assets/arena-bg.webp','assets/arena-temple.webp','assets/arena-rocky.webp','assets/arena-festival.webp']; urls.forEach(u=>{ const i=new Image(); i.src=u; }); }
+function preloadArt(){ if (localStorage.getItem('shinobi-quality') === 'low') return; const urls=[...Object.values(POSES.male),...Object.values(POSES.female),'assets/cut/enemy-bandit.webp','assets/cut/enemy-thief.webp','assets/cut/enemy-pirate.webp','assets/cut/enemy-assassin.webp','assets/cut/enemy-dragon.webp','assets/arena-bg.webp','assets/arena-temple.webp','assets/arena-rocky.webp','assets/arena-festival.webp']; urls.forEach(u=>{ const i=new Image(); i.src=u; }); }
 const CUT = {}; Object.keys(ART).forEach(k=>{ CUT[k]=ART[k].replace('assets/','assets/cut/'); });
 function cutFor(f){ const a=artFor(f); return a.replace('assets/','assets/cut/'); }
 const SEAL_NAMES = { tiger: ['نمر 🐯', 'Tiger'], dragon: ['تنين 🐉', 'Dragon'], snake: ['ثعبان 🐍', 'Snake'], bird: ['طائر 🐦', 'Bird'], ram: ['كبش 🐏', 'Ram'], horse: ['حصان 🐴', 'Horse'], monkey: ['قرد 🐵', 'Monkey'], rat: ['فأر 🐭', 'Rat'], ox: ['ثور 🐂', 'Ox'], boar: ['خنزير بري 🐗', 'Boar'], dog: ['كلب 🐶', 'Dog'], hare: ['أرنب 🐰', 'Hare'] };
@@ -532,6 +532,11 @@ const AudioFX = {
     else if (kind === 'charge') { this.tone(110, 0.9, 'sawtooth', 0.1, 0, 660); this.tone(55, 0.9, 'sine', 0.22, 0, 220); this.shakuhachi(587.33, 0.9, 0, 0.08); }
     else if (kind === 'potion' || kind === 'heal') { this.shakuhachi(659.25, 0.35, 0, 0.12); this.shakuhachi(880, 0.45, 0.16, 0.12); }
     else if (kind === 'defend') this.taiko(0, 0.22, false);
+    else if (kind === 'seal-success') [880, 1174.66, 1567.98].forEach((f, i) => this.shamisen(f, i * 0.09, 0.2));
+    else if (kind === 'seal-fail') { this.tone(220, 0.35, 'square', 0.14, 0, 110); this.noise(0.2, 0.2, 500); }
+    else if (kind === 'boss-warn') { this.taiko(0, 0.6, true); this.taiko(0.28, 0.6, true); this.tone(98, 0.8, 'sawtooth', 0.16, 0, 65); }
+    else if (kind === 'boss-phase') { this.taiko(0, 0.55, true); this.tone(146.83, 0.7, 'sawtooth', 0.13, 0, 587.33); }
+    else if (kind === 'collect') [659.25, 880, 1318.5].forEach((f, i) => this.shamisen(f, i * 0.08, 0.18));
     else if (kind === 'win') [293.66, 440, 587.33, 880].forEach((f, i) => { this.shamisen(f, i * 0.16, 0.24); if (i === 3) this.taiko(i * 0.16, 0.4, true); });
     else if (kind === 'lose') [440, 392, 311.13, 293.66].forEach((f, i) => this.shakuhachi(f, 0.5, i * 0.22, 0.13));
   },
@@ -565,10 +570,11 @@ const AudioFX = {
         const note = battleShamisen[s % battleShamisen.length];
         if (note >= 0) this.shamisen(IN[note] * (s % 32 >= 16 ? 2 : 1), 0, 0.19);
         if (s % 16 === 14) this.shakuhachi(IN[7], 0.55, 0, 0.1);
+        if (mode === 'boss' && s % 8 === 4) this.taiko(0, 0.62, true);
         if (s % 32 === 30) this.shakuhachi(IN[5], 0.8, 0, 0.11);
       }
     };
-    this.musicTimer = setInterval(tick, mode === 'lobby' ? 330 : 168);
+    this.musicTimer = setInterval(tick, mode === 'lobby' ? 330 : mode === 'boss' ? 132 : 168);
   },
   setMuted(m) {
     this.muted = m;
@@ -607,10 +613,10 @@ function connect() {
     ws = sock;
     let settled = false;
     const fail = () => { if (settled) return; settled = true; setLoading(false); reject(new Error(lang === 'ar' ? 'تعذّر الاتصال بالخادم — جرّب مرة أخرى' : 'Could not connect to server — please retry')); };
-    sock.onopen = () => { if (settled) return; settled = true; setLoading(false); resolve(); };
+    sock.onopen = () => { const db = $('#disconnectBanner'); if (db) db.classList.add('hidden'); if (settled) return; settled = true; setLoading(false); resolve(); };
     sock.onerror = fail;
     sock.onmessage = ev => onMessage(JSON.parse(ev.data));
-    sock.onclose = () => { if (!settled) return fail(); if (ws === sock) { toast(lang === 'ar' ? '📴 انقطع الاتصال، جارٍ محاولة العودة...' : '📴 Disconnected, reconnecting...'); setTimeout(tryReconnect, 1500); } };
+    sock.onclose = () => { if (!settled) return fail(); if (ws === sock) { const db = $('#disconnectBanner'); if (db) db.classList.remove('hidden'); toast(lang === 'ar' ? '📴 انقطع الاتصال، جارٍ محاولة العودة...' : '📴 Disconnected, reconnecting...'); setTimeout(tryReconnect, 1500); } };
   });
 }
 function send(obj) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); }
@@ -621,6 +627,7 @@ async function tryReconnect() {
   catch { setTimeout(tryReconnect, 3000); }
 }
 function onMessage(msg) {
+  if (String(msg.type || '').startsWith('world_') && window.ShinobiWorld && ShinobiWorld.onMessage(msg)) return;
   if (window.MetaUI && MetaUI.onMessage(msg)) return;
   if (msg.type === 'error') { toast('⚠️ ' + msg.message); $('#homeError').textContent = msg.message; return; }
   if (msg.type === 'room_created' || msg.type === 'joined') {
@@ -661,7 +668,7 @@ function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp
 function render() {
   if (!state) { if ($('#screen-splash').classList.contains('hidden')) show('home'); AudioFX.music('lobby'); return; }
   if (state.phase === 'lobby') { show('room'); AudioFX.music('lobby'); renderRoom(); }
-  else { show('battle'); AudioFX.music(state.phase === 'battle' ? 'battle' : 'lobby'); renderBattle(); }
+  else { show('battle'); AudioFX.music(state.phase === 'battle' ? ((state.fighters || []).some(f => f.isBoss && f.alive) ? 'boss' : 'battle') : 'lobby'); renderBattle(); }
   if (state.phase === 'finished' && state.battleId && !profile.rewarded.includes(state.battleId)) {
     profile.rewarded.push(state.battleId);
     const won = (state.mode === 'coop' || state.mode === 'solo' || state.mode === 'team') ? state.winner === 'players' : state.winner === myId;
@@ -713,7 +720,7 @@ function fighterHTML(f, idx, total, isFoe) {
   return `<div class="fighter ${isFoe ? 'enemy' : ''} ${f.isMain ? 'main-fighter' : 'pose-fx'} ${f.alive ? '' : 'dead'} state-${initState} ${state.turnFighterId === f.id ? 'active-turn' : ''}" data-fighter="${f.id}" data-state="${initState}" style="${pos};bottom:${sl[1]}%;--fs:${(sl[2] * big).toFixed(2)};z-index:${10 + Math.round((16 - sl[1]))}">
     <div class="plate">
       <div class="fname">${escapeHtml(fName(f))}${f.id === myId ? ' (' + t('you') + ')' : ''}${f.defending ? ' 🛡️' : ''}${f.chargeBonus ? ' 💪' : ''}${statuses ? ' <span class="status-row">' + statuses + '</span>' : ''}</div>
-      <div class="stat-row"><div class="bar hp ${hpPct <= 30 ? 'low' : ''}"><i style="width:${hpPct}%"></i></div><span class="stat-num">HP ${f.hp}/${f.maxHp}</span></div>
+      <div class="stat-row"><div class="bar hp ${hpCls}"><i style="width:${hpPct}%"></i></div><span class="stat-num">HP ${f.hp}/${f.maxHp}</span></div>
       <div class="stat-row chakra-row"><div class="bar chakra"><i style="width:${chPct}%"></i></div><span class="stat-num">CP ${f.chakra}/${f.maxChakra}</span></div>
     </div>
     <div class="aura" style="background:radial-gradient(circle, ${el.color}cc 0%, ${el.color}44 45%, transparent 70%)"></div>
@@ -740,6 +747,12 @@ function renderBattle() {
     return `<span class="turn-chip ${i === 0 ? 'active' : ''} ${f.alive ? '' : 'dead'}" title="${escapeHtml(fName(f))}"><img src="${cutFor(f)}" alt="">${i === 0 ? '▶' : i} ${escapeHtml(fName(f))}</span>`;
   }).join('');
 
+  const boss = foes.find(f => f.isBoss && f.alive);
+  const bossBar = $('#bossBar');
+  if (bossBar) {
+    bossBar.classList.toggle('hidden', !boss);
+    if (boss) { const bp = Math.max(0, Math.round(100 * boss.hp / boss.maxHp)); bossBar.innerHTML = `<div class="boss-name">👹 ${escapeHtml(fName(boss))} — ${lang === 'ar' ? 'المرحلة' : 'Phase'} ${boss.bossPhase || 1}/3 ${boss.telegraph ? '⚠️ ' + (lang === 'ar' ? 'هجوم نهائي قادم! دافع!' : 'Final attack incoming! Defend!') : ''}</div><div class="bar hp ${bp > 55 ? 'hp-high' : bp > 28 ? 'hp-mid' : 'hp-low'} boss-hp"><i style="width:${bp}%"></i></div><div class="boss-num">HP ${boss.hp}/${boss.maxHp} (${bp}%)</div>`; }
+  }
   const active = state.fighters.find(f => f.id === state.turnFighterId);
   const myTurn = state.phase === 'battle' && state.turnOwnerId === myId;
   $('#turnBanner').textContent = state.phase === 'finished' ? t('battleOver')
@@ -785,9 +798,9 @@ function renderBattle() {
       const usable = cat2.ninjutsu.filter(s => active.level >= s.level && active.chakra >= s.cost && !((active.cooldowns || {})[s.id] > 0) && (!active.isMain || !myPlayer().loadout.length || myPlayer().loadout.includes(s.id)));
       const foe = state.fighters.filter(f => f.side !== side && f.alive).sort((a, b) => a.hp - b.hp)[0];
       if (!foe) return;
-      if (usable.length) send({ type: 'action', action: { type: 'ninjutsu', skillId: usable[usable.length - 1].id, targetId: foe.id } });
-      else if (active.chakra < 12) send({ type: 'action', action: { type: 'charge' } });
-      else send({ type: 'action', action: { type: 'attack', targetId: foe.id } });
+      if (usable.length) send({ type: 'action', actionId: Date.now() + '-' + Math.random().toString(36).slice(2, 8), action: { type: 'ninjutsu', skillId: usable[usable.length - 1].id, targetId: foe.id } });
+      else if (active.chakra < 12) send({ type: 'action', actionId: Date.now() + '-' + Math.random().toString(36).slice(2, 8), action: { type: 'charge' } });
+      else send({ type: 'action', actionId: Date.now() + '-' + Math.random().toString(36).slice(2, 8), action: { type: 'attack', targetId: foe.id } });
     }, 900);
   }
   const overlay = $('#finishOverlay');
@@ -837,7 +850,7 @@ function renderSealInput() {
   const key = ch.id + ':' + ch.progress + ':' + ch.errors;
   if (lastSealKey !== key) {
     lastSealKey = key;
-    if (ch.lastResult === 'wrong') { AudioFX.sfx('error'); panel.classList.remove('seal-wrong'); void panel.offsetWidth; panel.classList.add('seal-wrong'); }
+    if (ch.lastResult === 'wrong') { AudioFX.sfx('seal-fail'); panel.classList.remove('seal-wrong'); void panel.offsetWidth; panel.classList.add('seal-wrong'); }
     else if (ch.lastResult === 'correct') AudioFX.sfx('seal');
     const all = state.seals || Object.keys(SEAL_NAMES);
     grid.innerHTML = all.map(x => `<button type="button" class="seal-input-btn ${x === ch.sequence[ch.progress] && (autoBattle || (state.missionId === 'training')) ? 'guide-pulse' : ''}" data-seal="${x}">${sealSVG(x, true)}<span>${SEAL_NAMES[x] ? SEAL_NAMES[x][ar ? 0 : 1] : x}</span></button>`).join('');
@@ -920,7 +933,7 @@ function renderActions(active, myTurn) {
       else if (a === 'support-shield') { action.type = 'support'; action.mode = 'shield'; action.targetId = selectedAlly || active.id; }
       else if (selectedTarget) action.targetId = selectedTarget;
       subMenu = null; window._actionLock = Date.now();
-      advanceTutorial(action.type); send({ type: 'action', action });
+      advanceTutorial(action.type); send({ type: 'action', actionId: Date.now() + '-' + Math.random().toString(36).slice(2, 8), action });
     };
   });
 }
@@ -1042,7 +1055,7 @@ async function animateEvent(ev) {
     banner.textContent = `${ev.icon || ''} ${actorF ? fName(actorF) + ': ' : ''}${lang === 'ar' ? ev.skillName : (ev.skillNameEn || ev.skillName)}${ev.sealRating ? ' — 👐 ' + ev.sealRating + ' ×' + ev.sealMultiplier : ''}`;
     banner.classList.remove('hidden');
     banner.classList.toggle('ultimate-banner', ev.kind === 'ultimate' || ev.kind === 'combined');
-    AudioFX.sfx(ev.kind === 'ultimate' || ev.kind === 'combined' ? 'ultimate' : 'skill');
+    AudioFX.sfx(ev.kind === 'boss-warn' ? 'boss-warn' : ev.kind === 'boss-phase' ? 'boss-phase' : ev.sealRating === 'Perfect' ? 'seal-success' : ev.kind === 'ultimate' || ev.kind === 'combined' ? 'ultimate' : 'skill');
     setTimeout(() => banner.classList.add('hidden'), 2200);
   }
   if (['attack', 'skill', 'ultimate', 'combined', 'pet-attack', 'pet-heal'].includes(ev.kind) && actor && target) {
@@ -1707,8 +1720,39 @@ function applyProgressionLocks() {
   }
 }
 
+function applyQuality(q) {
+  q = ['low', 'medium', 'high'].includes(q) ? q : 'high';
+  localStorage.setItem('shinobi-quality', q);
+  document.body.dataset.quality = q;
+  document.body.classList.toggle('quality-low', q === 'low');
+  if (q === 'low') document.body.classList.add('fx-off');
+  const sel = $('#qualitySel'); if (sel) sel.value = q;
+}
+const INTRO_STEPS = [
+  ['🏯 القرية: اضغط المباني للتنقل — الأكاديمية للتدريب، غرفة المهام للقصة، الأرينا للقتال، و🌍 للعالم المفتوح.', '🏯 Village: tap buildings — Academy to train, Mission Room for story, Arena to fight, 🌍 for the open world.'],
+  ['⚔️ المعركة: الأزرار الدائرية تحت هي حركاتك. هجوم، شحن شاكرا 🔵، نينجتسو، تايجتسو، دفاع، جرعة. الزر المعطل يشرح سببه عند لمسه.', '⚔️ Battle: round buttons below are your moves. Attack, charge chakra 🔵, ninjutsu, taijutsu, defend, potion. Disabled buttons explain why.'],
+  ['👐 الأختام: عند النينجتسو نفّذ ترتيب الأختام المعروض بسرعة. Perfect = قوة أكبر! راقب شريط الوقت.', '👐 Seals: during ninjutsu, input the shown seal sequence fast. Perfect = more power! Watch the timer.'],
+  ['❤️ الصحة HP خضراء ثم صفراء ثم حمراء. 🔵 الشاكرا CP تُصرف على المهارات وتُشحن بالشحن. اهزم العدو قبل أن تسقط!', '❤️ HP goes green → yellow → red. 🔵 Chakra CP pays for skills; charge to refill. Beat the foe before you fall!'],
+  ['👥 الأونلاين: أنشئ غرفة وشارك الرمز، أو ادخل العالم المفتوح لترى لاعبين حقيقيين وتكوّن فريقًا وتجمع الكنوز.', '👥 Online: create a room and share the code, or enter the open world to see real players, party up and collect treasure.'],
+];
+function maybeTutorial() {
+  if (localStorage.getItem('shinobi-tutorial-done') === '1') return;
+  const ov = $('#tutorialOverlay'); if (!ov) return;
+  let step = 0;
+  const renderStep = () => { $('#tutorialStepText').textContent = (lang === 'ar' ? INTRO_STEPS[step][0] : INTRO_STEPS[step][1]) + ` (${step + 1}/${INTRO_STEPS.length})`; $('#tutorialNext').textContent = step === INTRO_STEPS.length - 1 ? (lang === 'ar' ? 'ابدأ اللعب 🥷' : 'Start playing 🥷') : (lang === 'ar' ? 'التالي ▶' : 'Next ▶'); };
+  ov.classList.remove('hidden'); renderStep();
+  const done = () => { localStorage.setItem('shinobi-tutorial-done', '1'); ov.classList.add('hidden'); };
+  $('#tutorialNext').onclick = () => { AudioFX.ensure(); AudioFX.sfx('tap'); step += 1; if (step >= INTRO_STEPS.length) done(); else renderStep(); };
+  $('#tutorialSkip').onclick = done;
+}
 function init() {
-  preloadArt();
+  applyQuality(localStorage.getItem('shinobi-quality') || 'high');
+  if ('requestIdleCallback' in window) requestIdleCallback(() => preloadArt(), { timeout: 4000 }); else setTimeout(preloadArt, 1500);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { if (AudioFX.musicTimer) clearInterval(AudioFX.musicTimer); AudioFX.musicTimer = null; const m = AudioFX.mode; AudioFX.mode = null; AudioFX._resumeMode = m; }
+    else if (AudioFX._resumeMode) AudioFX.music(AudioFX._resumeMode);
+  });
+  const qSel = $('#qualitySel'); if (qSel) qSel.addEventListener('change', () => applyQuality(qSel.value));
   const lr = $('#loadingRetry'); if (lr) lr.onclick = () => { try { if (ws) ws.close(); } catch {} ws = null; setLoading(false); toast(lang === 'ar' ? 'جرّب الضغط على العب مرة أخرى' : 'Tap Play to try again'); };
   applyLang();
   AudioFX.applyVolumes();
@@ -1773,7 +1817,7 @@ function init() {
     else if (k === 'openworld') { show('world'); if (window.ShinobiWorld) ShinobiWorld.start(); }
     else if (window.MetaUI) MetaUI.open(k);
   });
-  const enterVillage = () => { AudioFX.ensure(); AudioFX.sfx('win'); show('home'); AudioFX.music('lobby'); };
+  const enterVillage = () => { AudioFX.ensure(); AudioFX.sfx('win'); show('home'); AudioFX.music('lobby'); maybeTutorial(); };
   $('#playBtn').onclick = enterVillage;
   $('#guestBtn').onclick = enterVillage;
   $('#splashLoginBtn').onclick = () => { AudioFX.ensure(); AudioFX.sfx('tap'); if (window.MetaUI) MetaUI.open('account'); };
@@ -1791,12 +1835,14 @@ function init() {
     const off = () => { if (!window.ShinobiWorld) return; if (w === 'left') ShinobiWorld.keys.left = false; if (w === 'right') ShinobiWorld.keys.right = false; if (w === 'dash') ShinobiWorld.keys.dash = false; };
     b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointerleave', off); b.addEventListener('pointercancel', off);
   });
+  window.ShinobiWorldReward = msg => { if (!(window.MetaUI && MetaUI.account)) { profile.gold += msg.gold || 0; profile.xp += msg.xp || 0; saveProfile(); renderProfileChip(); } };
   window.ShinobiWorldBattle = missionId => { const m = SOLO_MISSIONS.find(x => x.id === missionId); profile.soloMission = missionId; saveProfile(); createRoom('solo', m ? m.stage : 1, { missionId }); };
   renderPreview();
   show('splash');
   AudioFX.music('lobby');
 }
 function leaveRoom() {
+  if (state && state.phase === 'battle' && !window.confirm(lang === 'ar' ? 'مغادرة المعركة الآن؟ ستخسر هذه المواجهة.' : 'Leave the battle now? You will lose this fight.')) return;
   send({ type: 'leave' });
   sessionStorage.removeItem('ninja-online-session');
   state = null; myId = null; selectedTarget = null; selectedAlly = null;

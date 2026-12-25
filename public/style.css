@@ -911,3 +911,29 @@ body.fx-off #fxLayer{display:none}
 #worldControls button{min-width:64px;min-height:56px;border-radius:16px;border:2px solid #ffd166;background:rgba(23,30,71,.85);color:#fff;font-weight:900;font-size:16px;cursor:pointer;touch-action:none}
 #worldControls button:active{transform:scale(.93)}
 @media(max-width:640px){#sealInputGrid{grid-template-columns:repeat(4,1fr)}#actionBar .act,#subActions .act{width:60px;height:60px}#actionBar,#subActions{gap:10px}}
+
+/* ===== Final cumulative: boss bar, world presence/party/chat/map, tutorial, quality ===== */
+#bossBar{width:min(720px,94vw);margin:4px auto;background:linear-gradient(160deg,rgba(60,8,20,.92),rgba(24,6,34,.92));border:2px solid #ff7b54;border-radius:14px;padding:6px 12px;color:#fff;text-align:center;box-shadow:0 0 22px rgba(230,57,70,.55)}
+.boss-name{font-weight:900;font-size:clamp(14px,3.4vw,19px)}
+.boss-hp{height:16px;margin:4px 0}
+.boss-num{font-weight:800;font-size:13px}
+#disconnectBanner{position:fixed;top:0;left:0;right:0;z-index:200;background:#b00020;color:#fff;font-weight:900;text-align:center;padding:10px}
+#tutorialOverlay{position:fixed;inset:0;z-index:190;background:rgba(10,8,28,.72);display:flex;align-items:center;justify-content:center;padding:16px}
+#tutorialOverlay.hidden{display:none}
+.tutorial-card{max-width:560px;width:100%;background:linear-gradient(160deg,#fff8e6,#ffe9c9);border:3px solid #f77f00;border-radius:22px;padding:20px;text-align:center;box-shadow:0 18px 50px rgba(0,0,0,.5)}
+#tutorialStepText{font-size:clamp(16px,4vw,20px);line-height:1.85;font-weight:800;margin:12px 0 18px}
+#worldMapBtn{position:absolute;top:12px;inset-inline-start:12px;z-index:6}
+#worldPanel{position:absolute;top:58px;inset-inline-start:10px;z-index:6;width:min(320px,86vw);max-height:52dvh;overflow:auto;background:rgba(20,16,40,.86);color:#fff;border:2px solid rgba(255,209,102,.8);border-radius:16px;padding:10px;font-size:14px}
+.wp-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0}
+.wp-row button,.world-chat-row button{border-radius:10px;border:1px solid #ffd166;background:rgba(67,97,238,.85);color:#fff;font-weight:800;padding:5px 9px;cursor:pointer}
+#worldChatLog{max-height:120px;overflow:auto;margin:8px 0;line-height:1.55;word-break:break-word}
+.world-chat-row{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+.world-chat-row input{flex:1;min-width:110px;border-radius:10px;border:1px solid #ffd166;padding:7px}
+.world-chat-row select{border-radius:10px;padding:6px}
+#worldMap{position:absolute;top:58px;inset-inline-end:10px;z-index:7;width:min(340px,88vw);background:rgba(20,16,40,.92);color:#fff;border:2px solid #ffd166;border-radius:16px;padding:12px}
+.wmap-zone{display:flex;justify-content:space-between;gap:8px;padding:9px;border-radius:12px;background:rgba(255,255,255,.1);margin:6px 0;font-weight:800}
+.wmap-zone.here{outline:2px solid #80ed99}
+.wmap-zone.locked{opacity:.55}
+body.quality-low .aura,body.quality-low #festivalDeco{display:none}
+body.quality-low *{animation-duration:.01s!important}
+@media(max-width:640px){#worldPanel{max-height:38dvh;font-size:13px}#worldChatLog{max-height:72px}}

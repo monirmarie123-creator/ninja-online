@@ -3,7 +3,7 @@
    Separate side-scrolling mode: village + training forest, movement/jump/
    double-jump/chakra dash, camera, parallax, NPC dialogue, wandering foes
    that hand off to the existing battle system. Original drawn scenery.
-   Real-player presence in the world is a later phase (not faked here). */
+   Real-player presence via existing WebSocket: server-validated position/zone, interpolation, party/chat, exploration collectibles. */
 (function () {
   const cv = () => document.getElementById('worldCanvas');
   const ZONES = {
@@ -21,6 +21,63 @@
     { x: 2150, name: 'لص الفوانيس', nameEn: 'Lantern Thief', mission: 'thief', icon: '🏮' },
   ];
   let running = false, raf = 0, zone = 'village';
+  let myWorldId = null, remotes = new Map(), objects = [], party = null, lastSent = 0, chatLog = [];
+  const ar = () => document.documentElement.lang !== 'en';
+  function wsend(obj) { if (typeof send === 'function') send(obj); }
+  function renderPanel() {
+    const pl = document.getElementById('worldPlayers');
+    if (pl) {
+      const list = [...remotes.values()];
+      pl.innerHTML = '<strong>' + (ar() ? '🌍 لاعبون حقيقيون هنا: ' : '🌍 Real players here: ') + (list.length + 1) + '</strong>' +
+        list.map(r => `<div class="wp-row"><span>🥷 ${r.name} Lv${r.level}</span><span><button data-wp-invite="${r.id}">👥 ${ar() ? 'فريق' : 'Party'}</button><button data-wp-mute="${r.id}">🔇</button></span></div>`).join('');
+      pl.querySelectorAll('[data-wp-invite]').forEach(b => b.onclick = () => wsend({ type: 'world_party_invite', targetId: b.dataset.wpInvite }));
+      pl.querySelectorAll('[data-wp-mute]').forEach(b => b.onclick = () => wsend({ type: 'world_mute', targetId: b.dataset.wpMute }));
+    }
+    const pi = document.getElementById('worldPartyInfo');
+    if (pi) pi.innerHTML = party ? '<strong>👥 ' + (ar() ? 'فريقك' : 'Your party') + ' (' + party.members.length + '/4):</strong> ' + party.members.map(m => m.name + (m.id === party.leaderId ? ' 👑' : '')).join('، ') : (ar() ? '👥 لا فريق — ادعُ لاعبًا من القائمة' : '👥 No party — invite a player above');
+    const cl = document.getElementById('worldChatLog');
+    if (cl) { cl.innerHTML = chatLog.slice(-8).map(m => `<div>${m.channel === 'party' ? '👥' : '🌍'} <strong>${m.fromName}:</strong> ${m.text}</div>`).join(''); cl.scrollTop = 1e6; }
+    const map = document.getElementById('worldMap');
+    if (map && !map.classList.contains('hidden')) {
+      const pct = x => Math.round(100 * x / 2600);
+      map.innerHTML = `<h3>🗺️ ${ar() ? 'خريطة العالم' : 'World Map'}</h3>
+        <div class="wmap-zone ${zone === 'village' ? 'here' : ''}">🏯 ${ar() ? 'قرية ضوء القمر' : 'Moonlight Village'} ${zone === 'village' ? '📍' + pct(P.x) + '%' : ''}<span>⛩️ →</span></div>
+        <div class="wmap-zone ${zone === 'forest' ? 'here' : ''}">🌲 ${ar() ? 'غابة التدريب' : 'Training Forest'} ${zone === 'forest' ? '📍' + pct(P.x) + '%' : ''}<span>🐺 👹</span></div>
+        <div class="wmap-zone locked">🏔️ ${ar() ? 'الجبال المتجمدة — قريبًا' : 'Frozen Mountains — soon'} 🔒</div>
+        <div class="wmap-zone locked">🏜️ ${ar() ? 'الصحراء المنسية — قريبًا' : 'Forgotten Desert — soon'} 🔒</div>
+        <div class="wmap-zone locked">🕳️ ${ar() ? 'الكهوف السرية — قريبًا' : 'Secret Caves — soon'} 🔒</div>
+        ${party ? '<div>👥 ' + party.members.map(m => m.name + ' (' + m.zone + ' ' + pct(m.x) + '%)').join('، ') + '</div>' : ''}`;
+    }
+  }
+  function onMessage(msg) {
+    if (msg.type === 'world_joined') { myWorldId = msg.id; objects = msg.objects || []; applyPlayers(msg.players); renderPanel(); return true; }
+    if (msg.type === 'world_state') { if (msg.zone === zone) { objects = msg.objects || objects; applyPlayers(msg.players); renderPanel(); } return true; }
+    if (msg.type === 'world_chat') { chatLog.push(msg); renderPanel(); return true; }
+    if (msg.type === 'world_party') { party = msg.party; renderPanel(); return true; }
+    if (msg.type === 'world_party_invite') {
+      if (window.confirm((ar() ? '👥 ' + msg.fromName + ' يدعوك لفريقه. قبول؟' : '👥 ' + msg.fromName + ' invites you to their party. Accept?'))) wsend({ type: 'world_party_accept', partyId: msg.partyId });
+      else wsend({ type: 'world_party_reject', partyId: msg.partyId });
+      return true;
+    }
+    if (msg.type === 'world_collected') {
+      toastWorld('🎁 ' + (ar() ? msg.name : msg.nameEn) + ': +' + msg.gold + ' 🪙 +' + msg.xp + ' ⭐');
+      if (window.AudioFX) AudioFX.sfx('collect');
+      if (window.ShinobiWorldReward) window.ShinobiWorldReward(msg);
+      return true;
+    }
+    return false;
+  }
+  function applyPlayers(list) {
+    const seen = new Set();
+    for (const r of list || []) {
+      if (r.id === myWorldId) continue;
+      seen.add(r.id);
+      const ex = remotes.get(r.id);
+      if (ex) { ex.tx = r.x; ex.ty = r.y; ex.face = r.face; ex.state = r.state; ex.name = r.name; ex.level = r.level; ex.partyId = r.partyId; }
+      else remotes.set(r.id, { ...r, x: r.x, tx: r.x, ty: r.y });
+    }
+    for (const id of [...remotes.keys()]) if (!seen.has(id)) remotes.delete(id);
+  }
   const P = { x: 200, y: 0, vx: 0, vy: 0, face: 1, jumps: 0, dashCd: 0, chakra: 100 };
   const keys = {};
   const heroImg = new Image(); heroImg.src = 'assets/cut/hero-male.webp';
@@ -30,6 +87,8 @@
   function near(list, d) { return list.find(n => Math.abs(n.x - P.x) < (d || 90)); }
   function interact() {
     const ar = document.documentElement.lang !== 'en';
+    const obj = objects.find(o => o.available && Math.abs(o.x - P.x) < 130);
+    if (obj) { wsend({ type: 'world_collect', objectId: obj.id }); return; }
     if (zone === 'village' && P.x > ZONES.village.w - 220) { zone = 'forest'; P.x = 160; toastWorld(ar ? '🌲 غابة التدريب — أعداء متجولون! اقترب واضغط تفاعل للقتال' : '🌲 Training Forest — wandering foes! Approach and interact to fight'); return; }
     if (zone === 'forest' && P.x < 220) { zone = 'village'; P.x = ZONES.village.w - 300; toastWorld(ar ? '🏯 عدت إلى القرية' : '🏯 Back to the village'); return; }
     const npc = zone === 'village' ? near(NPCS) : null;
@@ -54,6 +113,8 @@
     for (const pl of PLATFORMS) if (P.x > pl.x && P.x < pl.x + pl.w && P.vy >= 0 && gy - P.y >= pl.y - 26 && gy - P.y <= pl.y + 30) floor = gy - pl.y;
     if (P.y >= floor) { P.y = floor; P.vy = 0; P.jumps = 0; }
     P.x = Math.max(40, Math.min(z.w - 40, P.x));
+    for (const r of remotes.values()) { r.x += (r.tx - r.x) * 0.18; if (Math.abs(r.tx - r.x) < 0.5) r.x = r.tx; }
+    if (Date.now() - lastSent > 100 && myWorldId) { lastSent = Date.now(); wsend({ type: 'world_move', zone, x: Math.round(P.x), y: Math.round(gy - P.y), face: P.face, state: Math.abs(P.vx) > 9 ? 'dash' : P.y < gy - 4 ? 'jump' : Math.abs(P.vx) > 5 ? 'run' : Math.abs(P.vx) > 0 ? 'walk' : 'idle' }); }
     const cam = Math.max(0, Math.min(z.w - W, P.x - W / 2));
     const grad = ctx.createLinearGradient(0, 0, 0, H); grad.addColorStop(0, z.sky[0]); grad.addColorStop(1, z.sky[1]);
     ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
@@ -94,6 +155,8 @@
     if (zone === 'village') NPCS.forEach(n => drawChar(n.x, gy, null, n.icon, ar ? n.name : n.nameEn, false));
     else FOES.forEach((f, i) => drawChar(f.x + Math.sin(Date.now() / 700 + i * 2) * 46, gy, null, f.icon, ar ? f.name : f.nameEn, false));
     if (keys.dash || Math.abs(P.vx) > 9) { ctx.fillStyle = 'rgba(76,201,240,.5)'; ctx.beginPath(); ctx.ellipse(P.x - cam - P.face * 44, P.y - 58, 46, 30, 0, 0, 7); ctx.fill(); }
+    for (const o of objects) if (o.available) { const sx = o.x - cam; if (sx > -60 && sx < W + 60) { ctx.font = '40px serif'; ctx.textAlign = 'center'; ctx.fillText(o.icon, sx, gy - 26 + Math.sin(Date.now() / 400) * 5); ctx.font = 'bold 13px sans-serif'; ctx.fillStyle = '#fff'; ctx.fillText(ar() ? o.name : o.nameEn, sx, gy - 72); } }
+    for (const r of remotes.values()) drawChar(r.x, gy - (r.ty || 0), heroImg, '🥷', '🥷 ' + r.name + ' Lv' + r.level + (party && r.partyId === party.id ? ' 👥' : ''), r.face < 0);
     drawChar(P.x, P.y, heroImg, '🥷', ar ? 'أنت' : 'You', P.face < 0);
     // HUD
     ctx.fillStyle = 'rgba(20,16,40,.72)'; ctx.fillRect(14, 14, 250, 58);
@@ -104,8 +167,10 @@
     raf = requestAnimationFrame(step);
   }
   function jump() { if (P.jumps < 2) { P.vy = P.jumps === 0 ? -15.5 : -13; P.jumps++; } }
-  function start() { if (running) return; running = true; zone = 'village'; P.x = 200; P.y = 0; step(); toastWorld(document.documentElement.lang !== 'en' ? '🌍 العالم المفتوح (ألفا): تحرّك بالأسهم/الأزرار، اقفز مرتين، داش بالشاكرا، وتفاعل مع الشخصيات والبوابة' : '🌍 Open World Alpha: move, double-jump, chakra dash, interact with NPCs and the gate'); }
-  function stop() { running = false; cancelAnimationFrame(raf); }
+  function start() { if (running) return; running = true; zone = 'village'; P.x = 200; P.y = 0;
+    if (typeof connect === 'function') connect().then(() => wsend({ type: 'world_join', player: (typeof playerPayload === 'function' ? playerPayload() : {}) })).catch(() => toastWorld(ar() ? '📴 لا اتصال — العالم دون لاعبين الآن' : '📴 Offline — no players right now'));
+    bindPanel(); renderPanel(); step(); toastWorld(document.documentElement.lang !== 'en' ? '🌍 العالم المفتوح (ألفا): تحرّك بالأسهم/الأزرار، اقفز مرتين، داش بالشاكرا، وتفاعل مع الشخصيات والبوابة' : '🌍 Open World Alpha: move, double-jump, chakra dash, interact with NPCs and the gate'); }
+  function stop() { if (running && myWorldId) wsend({ type: 'world_leave' }); myWorldId = null; remotes.clear(); party = null; running = false; cancelAnimationFrame(raf); }
   window.addEventListener('keydown', e => {
     if (!running) return;
     const k = e.key.toLowerCase();
@@ -123,5 +188,15 @@
     if (k === 'shift') keys.shift = false;
     if (k === 'q') keys.dash = false;
   });
-  window.ShinobiWorld = { start, stop, interact, jump, keys, _state: () => ({ zone, x: Math.round(P.x), running }) };
+  let panelBound = false;
+  function bindPanel() {
+    if (panelBound) return; panelBound = true;
+    const sendChat = () => { const inp = document.getElementById('worldChatInput'); const ch = document.getElementById('worldChatChannel'); if (inp && inp.value.trim()) { wsend({ type: 'world_chat', channel: ch ? ch.value : 'world', text: inp.value.trim() }); inp.value = ''; } };
+    const sb = document.getElementById('worldChatSend'); if (sb) sb.onclick = sendChat;
+    const inp = document.getElementById('worldChatInput'); if (inp) inp.addEventListener('keydown', e => { if (e.key === 'Enter') sendChat(); e.stopPropagation(); });
+    const lv = document.getElementById('worldPartyLeave'); if (lv) lv.onclick = () => wsend({ type: 'world_party_leave' });
+    const pb = document.getElementById('worldPartyBattle'); if (pb) pb.onclick = () => { if (!party) { toastWorld(ar() ? '👥 كوّن فريقًا أولًا من قائمة اللاعبين' : '👥 Form a party first'); return; } stop(); wsend({ type: 'world_party_battle', missionId: 'wolf' }); };
+    const mb = document.getElementById('worldMapBtn'); if (mb) mb.onclick = () => { const m = document.getElementById('worldMap'); if (m) { m.classList.toggle('hidden'); renderPanel(); } };
+  }
+  window.ShinobiWorld = { start, stop, interact, jump, keys, onMessage, _state: () => ({ zone, x: Math.round(P.x), running, remotes: remotes.size, party: party ? party.members.length : 0 }) };
 })();
