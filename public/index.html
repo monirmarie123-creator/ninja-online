@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>SHINOBI LEGENDS 🥷</title>
-<link rel="stylesheet" href="style.css?v=20261225a">
+<link rel="stylesheet" href="style.css?v=20261225b">
 <link rel="preload" as="image" href="assets/opening-art.webp">
 <link rel="preload" as="image" href="assets/poses/hero-male-idle.webp">
 <link rel="preload" as="image" href="assets/poses/hero-female-idle.webp">
@@ -96,6 +96,7 @@
         <button class="hotspot" data-lobby="online" style="--x:84%;--y:50%;--lx:76%;--ly:47%"><span class="hs-icon">🌐</span><span data-i18n="lobbyOnline">الأونلاين مع الأصدقاء</span></button>
         <button class="hotspot" data-lobby="summons" style="--x:19%;--y:68%;--lx:15%;--ly:76%"><span class="hs-icon">🐉</span><span data-i18n="lobbySummons">حديقة الحيوانات</span></button>
         <button class="hotspot" data-lobby="team" style="--x:79%;--y:70%;--lx:88%;--ly:76%"><span class="hs-icon">👥</span><span data-i18n="lobbyTeam">الفريق</span></button>
+        <button class="hotspot" data-lobby="openworld" style="--x:50%;--y:70%;--lx:50%;--ly:70%"><span class="hs-icon">🌍</span><span>العالم المفتوح ألفا</span></button>
         <button class="hotspot primary-hot" data-lobby="solo" style="--x:50%;--y:88%;--lx:50%;--ly:86%"><span class="hs-icon">🗡️</span><span data-i18n="lobbySolo">القصة والمغامرة</span></button>
         <button class="hotspot hs-gear" data-lobby="settings" style="--x:94%;--y:12%;--lx:96%;--ly:12%" aria-label="Settings"><span class="hs-icon">⚙️</span></button>
       </div>
@@ -204,6 +205,14 @@
           <div class="bar-label" id="activeChakraLabel"></div>
           <div class="bar chakra big-bar"><i id="activeChakraFill"></i></div>
         </div>
+        <div id="sealInputPanel" class="hidden" role="group" aria-label="Hand seals input">
+          <div id="sealInputTitle"></div>
+          <div id="sealInputSeq"></div>
+          <div id="sealTimerBar"><i id="sealTimerFill"></i></div>
+          <div id="sealInputGrid"></div>
+          <button id="sealCancelBtn" class="chip btn" type="button">✖ إلغاء الأختام</button>
+        </div>
+        <button id="fxToggleBtn" class="chip btn" type="button" title="Effects">✨ مؤثرات</button>
         <div id="actionCluster">
           <div id="subActions" class="hidden"></div>
           <div id="actionBar"></div>
@@ -242,6 +251,19 @@
     </div>
   </section>
 
+  <section id="screen-world" class="screen hidden">
+    <div id="worldWrap">
+      <canvas id="worldCanvas"></canvas>
+      <div id="worldToast" class="hidden"></div>
+      <button id="worldExitBtn" class="chip btn" type="button">🏠 القرية</button>
+      <div id="worldControls">
+        <button data-w="left" type="button">◀</button><button data-w="right" type="button">▶</button>
+        <button data-w="jump" type="button">⬆ قفز</button><button data-w="dash" type="button">💨 داش</button>
+        <button data-w="interact" type="button">💬 تفاعل</button>
+      </div>
+    </div>
+  </section>
+
   <section id="screen-skills" class="screen hidden">
     <div class="panel wide">
       <h1 data-i18n="skillTreeTitle">🌳 شجرة المهارات</h1>
@@ -270,7 +292,8 @@
   </div>
 </div>
 <div id="toast" class="hidden"></div>
-<script src="app.js?v=20261225a"></script>
+<script src="app.js?v=20261225b"></script>
+<script src="world.js?v=20261225b"></script>
 <script src="meta.js?v=20261220b"></script>
 </body>
 </html>

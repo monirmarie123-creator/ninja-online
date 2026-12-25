@@ -54,7 +54,7 @@ const ARENA_ART={temple:'assets/arena-temple.webp',rocky:'assets/arena-rocky.web
 function preloadArt(){ const urls=[...Object.values(POSES.male),...Object.values(POSES.female),'assets/cut/enemy-bandit.webp','assets/cut/enemy-thief.webp','assets/cut/enemy-pirate.webp','assets/cut/enemy-assassin.webp','assets/cut/enemy-dragon.webp','assets/arena-bg.webp','assets/arena-temple.webp','assets/arena-rocky.webp','assets/arena-festival.webp']; urls.forEach(u=>{ const i=new Image(); i.src=u; }); }
 const CUT = {}; Object.keys(ART).forEach(k=>{ CUT[k]=ART[k].replace('assets/','assets/cut/'); });
 function cutFor(f){ const a=artFor(f); return a.replace('assets/','assets/cut/'); }
-const SEAL_NAMES = { tiger: ['نمر 🐯', 'Tiger'], dragon: ['تنين 🐉', 'Dragon'], snake: ['ثعبان 🐍', 'Snake'], bird: ['طائر 🐦', 'Bird'], ram: ['كبش 🐏', 'Ram'], horse: ['حصان 🐴', 'Horse'], monkey: ['قرد 🐵', 'Monkey'], rat: ['فأر 🐭', 'Rat'], ox: ['ثور 🐂', 'Ox'], boar: ['خنزير بري 🐗', 'Boar'] };
+const SEAL_NAMES = { tiger: ['نمر 🐯', 'Tiger'], dragon: ['تنين 🐉', 'Dragon'], snake: ['ثعبان 🐍', 'Snake'], bird: ['طائر 🐦', 'Bird'], ram: ['كبش 🐏', 'Ram'], horse: ['حصان 🐴', 'Horse'], monkey: ['قرد 🐵', 'Monkey'], rat: ['فأر 🐭', 'Rat'], ox: ['ثور 🐂', 'Ox'], boar: ['خنزير بري 🐗', 'Boar'], dog: ['كلب 🐶', 'Dog'], hare: ['أرنب 🐰', 'Hare'] };
 // Original anime hand-seal poses: each seal = a different two-hand finger configuration.
 const SEAL_POSES = {
   // [left finger angles, right finger angles, left palm tilt, right palm tilt, glyph]
@@ -513,6 +513,7 @@ const AudioFX = {
   sfx(kind, element) {
     if (this.muted) return;
     if (kind === 'tap') this.shamisen(587.33, 0, 0.1);
+    else if (kind === 'error') { this.tone(196, 0.18, 'square', 0.12, 0, 147); }
     else if (kind === 'seal') { this.noise(0.07, 0.18, 3400); this.tone(1174.66, 0.07, 'triangle', 0.07); }
     else if (kind === 'slash' || kind === 'whoosh') { this.noise(0.18, 0.32, 2600); this.tone(980, 0.15, 'sawtooth', 0.05, 0, 240); }
     else if (kind === 'punch') { this.noise(0.12, 0.4, 420); this.tone(150, 0.16, 'sine', 0.38, 0, 58); }
@@ -650,7 +651,7 @@ function playerPayload() {
 }
 
 // ---------- screens ----------
-function show(id) { ['splash', 'home', 'room', 'battle', 'skills', 'meta'].forEach(s => { const el = $('#screen-' + s); if (el) el.classList.toggle('hidden', s !== id); }); document.body.classList.toggle('on-splash', id === 'splash'); document.body.classList.toggle('in-battle', id === 'battle'); document.body.classList.toggle('in-lobby', id === 'home'); }
+function show(id) { ['splash', 'home', 'room', 'battle', 'skills', 'meta', 'world'].forEach(s => { const el = $('#screen-' + s); if (el) el.classList.toggle('hidden', s !== id); }); document.body.classList.toggle('on-splash', id === 'splash'); document.body.classList.toggle('in-battle', id === 'battle'); document.body.classList.toggle('in-lobby', id === 'home'); }
 function toast(text) {
   const el = $('#toast'); el.textContent = text; el.classList.remove('hidden');
   clearTimeout(el._h); el._h = setTimeout(() => el.classList.add('hidden'), 3200);
@@ -697,7 +698,7 @@ function renderRoom() {
 }
 
 function fighterHTML(f, idx, total, isFoe) {
-  const hpPct = Math.max(0, Math.round(100 * f.hp / f.maxHp));
+  const hpPct = Math.min(100, Math.max(0, Math.round(100 * Math.max(0, f.hp) / Math.max(1, f.maxHp)))); const hpCls = hpPct > 55 ? 'hp-high' : hpPct > 28 ? 'hp-mid' : 'hp-low';
   const chPct = f.maxChakra ? Math.max(0, Math.round(100 * f.chakra / f.maxChakra)) : 0;
   const el = ELEMENTS[f.element] || ELEMENTS.fire;
   const statuses = (f.statuses || []).map(s => `<span title="${lang === 'ar' ? s.name : s.nameEn}">${s.icon}${s.turns}</span>`).join(' ');
@@ -775,7 +776,7 @@ function renderBattle() {
 
   const ro = $('#rotateOverlay');
   if (ro) ro.classList.toggle('hidden', !(window.innerHeight > window.innerWidth && !sessionStorage.getItem('shinobi-portrait-ok')));
-  renderActions(active, myTurn); renderTutorialBanner();
+  renderActions(active, myTurn); renderSealInput(); renderTutorialBanner();
   clearTimeout(autoTimer);
   if (autoBattle && myTurn && state.phase === 'battle' && active) {
     autoTimer = setTimeout(() => {
@@ -812,12 +813,40 @@ function skillTip(s, element) {
   return `${ar ? s.name : s.nameEn} • ${ar ? 'مستوى' : 'Lv'} ${s.level || 1} • ${ar ? 'قوة' : 'Power'} ${dmg} • CP ${s.cost} • ${ar ? 'تهدئة' : 'Cooldown'} ${s.cooldown || 0} • ${ar ? 'تأثير' : 'Effect'}: ${eff}`;
 }
 function actBtn(action, icon, label, opts = {}) {
-  const dis = opts.disabled ? 'disabled' : '';
+  const dis = opts.disabled ? `aria-disabled="true" data-reason="${escapeHtml(opts.reason || (lang==='ar'?'غير متاح الآن':'Unavailable'))}"` : '';
   const cost = opts.cost != null ? `<span class="cost" title="CP">🔵${opts.cost}</span>` : ''; const cdBadge = opts.cooldown > 0 ? `<span class="cooldown">${lang === 'ar' ? 'انتظر' : 'wait'} ⏳${opts.cooldown}</span>` : '';
   const lockBadge = opts.locked ? `<span class="lock-badge">🔒 Lv${opts.locked}</span>` : '';
   const pic = opts.element ? skillPicture(icon, opts.element) : `<span class="icon">${icon}</span>`;
-  return `<button class="act ${opts.cls || ''} ${opts.selected ? 'selected' : ''}" data-action="${action}" ${opts.skill ? `data-skill="${opts.skill}"` : ''} ${opts.tip ? `data-tip="${escapeHtml(opts.tip)}"` : ''} ${dis} title="${escapeHtml(opts.tip || label)}">
+  return `<button class="act ${opts.cls || ''} ${opts.selected ? 'selected' : ''} ${opts.disabled ? 'is-disabled' : ''}" data-action="${action}" ${opts.skill ? `data-skill="${opts.skill}"` : ''} ${opts.tip ? `data-tip="${escapeHtml(opts.tip)}"` : ''} ${dis} title="${escapeHtml(opts.tip || label)}">
     ${cost}${cdBadge}${lockBadge}${pic}<span class="label">${label}</span></button>`;
+}
+
+
+let sealTimerInt = null, lastSealKey = '';
+function renderSealInput() {
+  const panel = $('#sealInputPanel'); if (!panel) return;
+  const ch = state && state.sealChallenge;
+  const mine = ch && ch.ownerId === myId && state.phase === 'battle';
+  panel.classList.toggle('hidden', !mine);
+  const cluster = $('#actionCluster'); if (cluster) cluster.classList.toggle('hidden', !!mine);
+  if (!mine) { clearInterval(sealTimerInt); lastSealKey = ''; return; }
+  const ar = lang === 'ar';
+  $('#sealInputTitle').textContent = `${ch.icon || '👐'} ${ar ? ch.skillName : ch.skillNameEn} — ${ar ? 'نفّذ الأختام بالترتيب!' : 'Input the seals in order!'} (${ch.progress}/${ch.sequence.length})${ch.errors ? ' ❌' + ch.errors : ''}`;
+  $('#sealInputSeq').innerHTML = ch.sequence.map((x, i) => `<span class="seal-chip ${i < ch.progress ? 'lit done' : i === ch.progress ? 'current' : ''}">${sealSVG(x, true)}<span>${SEAL_NAMES[x] ? SEAL_NAMES[x][ar ? 0 : 1] : x}</span></span>`).join('');
+  const grid = $('#sealInputGrid');
+  const key = ch.id + ':' + ch.progress + ':' + ch.errors;
+  if (lastSealKey !== key) {
+    lastSealKey = key;
+    if (ch.lastResult === 'wrong') { AudioFX.sfx('error'); panel.classList.remove('seal-wrong'); void panel.offsetWidth; panel.classList.add('seal-wrong'); }
+    else if (ch.lastResult === 'correct') AudioFX.sfx('seal');
+    const all = state.seals || Object.keys(SEAL_NAMES);
+    grid.innerHTML = all.map(x => `<button type="button" class="seal-input-btn ${x === ch.sequence[ch.progress] && (autoBattle || (state.missionId === 'training')) ? 'guide-pulse' : ''}" data-seal="${x}">${sealSVG(x, true)}<span>${SEAL_NAMES[x] ? SEAL_NAMES[x][ar ? 0 : 1] : x}</span></button>`).join('');
+    grid.querySelectorAll('[data-seal]').forEach(b => b.onclick = () => { AudioFX.ensure(); send({ type: 'seal_input', challengeId: ch.id, seal: b.dataset.seal }); });
+    if (autoBattle) setTimeout(() => { if (state && state.sealChallenge && state.sealChallenge.id === ch.id) send({ type: 'seal_input', challengeId: ch.id, seal: ch.sequence[ch.progress] }); }, 420);
+  }
+  const fill = $('#sealTimerFill');
+  const tick = () => { const left = Math.max(0, ch.deadline - Date.now()); if (fill) { fill.style.width = Math.round(100 * left / ch.durationMs) + '%'; fill.classList.toggle('urgent', left < 2000); } };
+  tick(); clearInterval(sealTimerInt); sealTimerInt = setInterval(tick, 120);
 }
 
 function renderActions(active, myTurn) {
@@ -828,6 +857,7 @@ function renderActions(active, myTurn) {
   const me = myPlayer();
   const cd = id => (active.cooldowns || {})[id] || 0;
   const skillDis = s => active.level < s.level || cd(s.id) > 0 || active.chakra < s.cost;
+  const skillReason = s => active.level < s.level ? (lang==='ar'?`🔒 تُفتح في المستوى ${s.level}`:`🔒 Unlocks at level ${s.level}`) : cd(s.id) > 0 ? (lang==='ar'?`⏳ انتظر ${cd(s.id)} دور`:`⏳ Wait ${cd(s.id)} turn(s)`) : active.chakra < s.cost ? (lang==='ar'?`🔵 شاكرا غير كافية: تحتاج ${s.cost} وعندك ${active.chakra} — اشحن أولًا`:`🔵 Not enough chakra: need ${s.cost}, have ${active.chakra} — charge first`) : '';
   const companionsAlive = state.fighters.filter(f => f.ownerId === myId && !f.isMain && f.alive).length;
 
   const core = [
@@ -838,20 +868,20 @@ function renderActions(active, myTurn) {
   ].join('');
   bar.innerHTML = core + [
     actBtn('ninjutsu-menu', ELEMENTS[active.element].icon, t('ninjutsu'), { selected: subMenu === 'ninjutsu', element: active.element }),
-    actBtn('taijutsu', cat.taijutsu.icon || '👊', t('taijutsu'), { cost: cat.taijutsu.cost, cooldown: cd(cat.taijutsu.id), disabled: skillDis(cat.taijutsu), locked: active.level < cat.taijutsu.level ? cat.taijutsu.level : 0, element: active.element, tip: skillTip(cat.taijutsu, active.element) }),
-    actBtn('genjutsu', cat.genjutsu.icon || '👁️', t('genjutsu'), { cost: cat.genjutsu.cost, cooldown: cd(cat.genjutsu.id), disabled: skillDis(cat.genjutsu), locked: active.level < cat.genjutsu.level ? cat.genjutsu.level : 0, element: active.element, tip: skillTip(cat.genjutsu, active.element) }),
+    actBtn('taijutsu', cat.taijutsu.icon || '👊', t('taijutsu'), { cost: cat.taijutsu.cost, cooldown: cd(cat.taijutsu.id), disabled: skillDis(cat.taijutsu), reason: skillReason(cat.taijutsu), locked: active.level < cat.taijutsu.level ? cat.taijutsu.level : 0, element: active.element, tip: skillTip(cat.taijutsu, active.element) }),
+    actBtn('genjutsu', cat.genjutsu.icon || '👁️', t('genjutsu'), { cost: cat.genjutsu.cost, cooldown: cd(cat.genjutsu.id), disabled: skillDis(cat.genjutsu), reason: skillReason(cat.genjutsu), locked: active.level < cat.genjutsu.level ? cat.genjutsu.level : 0, element: active.element, tip: skillTip(cat.genjutsu, active.element) }),
     actBtn('defend', '🛡️', t('defend')),
-    actBtn('item', '🧪', t('items') + ' ' + active.potions, { disabled: active.potions <= 0 }),
-    actBtn('ultimate', cat.ultimate.icon, t('ultimate'), { cls: 'ultimate', cost: cat.ultimate.cost, cooldown: cd(cat.ultimate.id), disabled: skillDis(cat.ultimate), locked: active.level < cat.ultimate.level ? cat.ultimate.level : 0, element: active.element, tip: skillTip(cat.ultimate, active.element) }),
-    companionsAlive >= 2 ? actBtn('combined', '🌟', t('combined'), { cls: 'combined', cost: 30, disabled: !active.isMain || (me.combinedCooldown || 0) > 0 || active.chakra < 30 }) : '',
-    active.role === 'support' ? actBtn('support-menu', '💚', t('support'), { cost: 16, disabled: active.chakra < 16, selected: subMenu === 'support' }) : '',
-    active.isMain && me.summon ? actBtn('summon', '🐉', t('summon'), { cls: 'summon', disabled: me.summonUsed }) : '',
+    actBtn('item', '🧪', t('items') + ' ' + active.potions, { disabled: active.potions <= 0, reason: lang==='ar'?'🧪 لا جرعات متبقية':'🧪 No potions left' }),
+    actBtn('ultimate', cat.ultimate.icon, t('ultimate'), { cls: 'ultimate', cost: cat.ultimate.cost, cooldown: cd(cat.ultimate.id), disabled: skillDis(cat.ultimate), reason: skillReason(cat.ultimate), locked: active.level < cat.ultimate.level ? cat.ultimate.level : 0, element: active.element, tip: skillTip(cat.ultimate, active.element) }),
+    companionsAlive >= 2 ? actBtn('combined', '🌟', t('combined'), { cls: 'combined', cost: 30, disabled: !active.isMain || (me.combinedCooldown || 0) > 0 || active.chakra < 30, reason: !active.isMain ? (lang==='ar'?'🌟 يقوده النينجا الرئيسي فقط':'🌟 Main ninja only') : (me.combinedCooldown||0)>0 ? (lang==='ar'?'⏳ الهجوم المشترك في تهدئة':'⏳ Combined attack on cooldown') : (lang==='ar'?'🔵 يحتاج 30 شاكرا':'🔵 Needs 30 chakra') }) : '',
+    active.role === 'support' ? actBtn('support-menu', '💚', t('support'), { cost: 16, disabled: active.chakra < 16, reason: lang==='ar'?'🔵 الدعم يحتاج 16 شاكرا':'🔵 Support needs 16 chakra', selected: subMenu === 'support' }) : '',
+    active.isMain && me.summon ? actBtn('summon', '🐉', t('summon'), { cls: 'summon', disabled: me.summonUsed, reason: lang==='ar'?'🐉 استُخدم الاستدعاء في هذه المعركة':'🐉 Summon already used this battle' }) : '',
   ].join('');
 
   if (subMenu === 'ninjutsu') {
     const loadout = active.isMain && me.loadout && me.loadout.length ? me.loadout : null;
     sub.innerHTML = cat.ninjutsu.filter(s => !loadout || loadout.includes(s.id)).map(s =>
-      actBtn('ninjutsu', s.icon, lang === 'ar' ? s.name : s.nameEn, { skill: s.id, cost: s.cost, cooldown: cd(s.id), disabled: skillDis(s), locked: active.level < s.level ? s.level : 0, element: active.element, tip: skillTip(s, active.element) })).join('');
+      actBtn('ninjutsu', s.icon, lang === 'ar' ? s.name : s.nameEn, { skill: s.id, cost: s.cost, cooldown: cd(s.id), disabled: skillDis(s), reason: skillReason(s), locked: active.level < s.level ? s.level : 0, element: active.element, tip: skillTip(s, active.element) })).join('');
     sub.classList.remove('hidden');
   } else if (subMenu === 'support') {
     sub.innerHTML =
@@ -878,6 +908,8 @@ function renderActions(active, myTurn) {
     }
     btn.onclick = () => {
       if (btn._longPressed && btn._longPressed()) return;
+      if (btn.classList.contains('is-disabled')) { toast(btn.dataset.reason || (lang==='ar'?'غير متاح الآن':'Unavailable')); AudioFX.sfx('error'); return; }
+      if (window._actionLock && Date.now() - window._actionLock < 1300) return;
       AudioFX.ensure();
       const a = btn.dataset.action;
       if (a === 'ninjutsu-menu') { subMenu = subMenu === 'ninjutsu' ? null : 'ninjutsu'; AudioFX.sfx('tap'); renderBattle(); return; }
@@ -887,7 +919,7 @@ function renderActions(active, myTurn) {
       if (a === 'support-heal') { action.type = 'support'; action.mode = 'heal'; action.targetId = selectedAlly || active.id; }
       else if (a === 'support-shield') { action.type = 'support'; action.mode = 'shield'; action.targetId = selectedAlly || active.id; }
       else if (selectedTarget) action.targetId = selectedTarget;
-      subMenu = null;
+      subMenu = null; window._actionLock = Date.now();
       advanceTutorial(action.type); send({ type: 'action', action });
     };
   });
@@ -1007,7 +1039,7 @@ async function animateEvent(ev) {
   }
   if (ev.skillName) {
     const banner = $('#skillBanner');
-    banner.textContent = `${ev.icon || ''} ${actorF ? fName(actorF) + ': ' : ''}${lang === 'ar' ? ev.skillName : (ev.skillNameEn || ev.skillName)}`;
+    banner.textContent = `${ev.icon || ''} ${actorF ? fName(actorF) + ': ' : ''}${lang === 'ar' ? ev.skillName : (ev.skillNameEn || ev.skillName)}${ev.sealRating ? ' — 👐 ' + ev.sealRating + ' ×' + ev.sealMultiplier : ''}`;
     banner.classList.remove('hidden');
     banner.classList.toggle('ultimate-banner', ev.kind === 'ultimate' || ev.kind === 'combined');
     AudioFX.sfx(ev.kind === 'ultimate' || ev.kind === 'combined' ? 'ultimate' : 'skill');
@@ -1738,6 +1770,7 @@ function init() {
     else if (k === 'team') scrollTo('#companionGrid');
     else if (k === 'skills') scrollTo('#trainingSection');
     else if (k === 'settings') $('#settingsPanel').classList.toggle('hidden');
+    else if (k === 'openworld') { show('world'); if (window.ShinobiWorld) ShinobiWorld.start(); }
     else if (window.MetaUI) MetaUI.open(k);
   });
   const enterVillage = () => { AudioFX.ensure(); AudioFX.sfx('win'); show('home'); AudioFX.music('lobby'); };
@@ -1746,6 +1779,19 @@ function init() {
   $('#splashLoginBtn').onclick = () => { AudioFX.ensure(); AudioFX.sfx('tap'); if (window.MetaUI) MetaUI.open('account'); };
   const ssb=$('#splashSettingsBtn'); if(ssb) ssb.onclick=()=>{AudioFX.ensure();AudioFX.sfx('tap');$('#settingsPanel').classList.toggle('hidden');};
   $('#howBtn').onclick = () => { AudioFX.ensure(); AudioFX.sfx('tap'); $('#howCards').classList.toggle('hidden'); };
+  const fxBtn = $('#fxToggleBtn');
+  const applyFx = () => { const off = localStorage.getItem('shinobi-fx-off') === '1'; document.body.classList.toggle('fx-off', off); if (fxBtn) fxBtn.textContent = off ? '✨ مؤثرات: إيقاف' : '✨ مؤثرات: تشغيل'; };
+  if (fxBtn) fxBtn.onclick = () => { localStorage.setItem('shinobi-fx-off', localStorage.getItem('shinobi-fx-off') === '1' ? '0' : '1'); applyFx(); };
+  applyFx();
+  const sealCancel = $('#sealCancelBtn'); if (sealCancel) sealCancel.onclick = () => send({ type: 'seal_cancel' });
+  const worldExit = $('#worldExitBtn'); if (worldExit) worldExit.onclick = () => { if (window.ShinobiWorld) ShinobiWorld.stop(); show('home'); };
+  document.querySelectorAll('[data-w]').forEach(b => {
+    const w = b.dataset.w;
+    const on = e => { e.preventDefault(); if (!window.ShinobiWorld) return; if (w === 'left') ShinobiWorld.keys.left = true; else if (w === 'right') ShinobiWorld.keys.right = true; else if (w === 'dash') ShinobiWorld.keys.dash = true; else if (w === 'jump') ShinobiWorld.jump(); else if (w === 'interact') ShinobiWorld.interact(); };
+    const off = () => { if (!window.ShinobiWorld) return; if (w === 'left') ShinobiWorld.keys.left = false; if (w === 'right') ShinobiWorld.keys.right = false; if (w === 'dash') ShinobiWorld.keys.dash = false; };
+    b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointerleave', off); b.addEventListener('pointercancel', off);
+  });
+  window.ShinobiWorldBattle = missionId => { const m = SOLO_MISSIONS.find(x => x.id === missionId); profile.soloMission = missionId; saveProfile(); createRoom('solo', m ? m.stage : 1, { missionId }); };
   renderPreview();
   show('splash');
   AudioFX.music('lobby');
