@@ -937,3 +937,58 @@ body.fx-off #fxLayer{display:none}
 body.quality-low .aura,body.quality-low #festivalDeco{display:none}
 body.quality-low *{animation-duration:.01s!important}
 @media(max-width:640px){#worldPanel{max-height:38dvh;font-size:13px}#worldChatLog{max-height:72px}}
+
+/* ===== Screenshot fix 2026-12-25: compact banner/seals/HUD, button contrast ===== */
+/* 1) Skill banner: compact top strip, never covers the arena */
+#centerHud{top:112px;z-index:21}
+#skillBanner{font-size:clamp(15px,2.6vw,20px);line-height:1.35;padding:6px 16px;margin:0 auto;max-width:min(680px,92vw);max-height:64px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;border-width:2px;border-radius:999px;transform:none;box-shadow:0 4px 16px rgba(0,0,0,.5)}
+#skillBanner.ultimate-banner{font-size:clamp(17px,3vw,22px)}
+#skillBanner.hidden{display:none}
+#sealBanner{font-size:14px;padding:4px 14px}
+/* 2) Hand seals: small bottom panel, arena stays visible */
+#sealOverlay{inset:auto;left:50%;right:auto;bottom:104px;transform:translateX(-50%);width:min(460px,94vw);max-height:48dvh;overflow-y:auto;justify-content:flex-start;gap:3px;padding:8px 12px 10px;background:linear-gradient(160deg,rgba(38,24,74,.94),rgba(16,12,38,.94));border:2px solid #ffd166;border-radius:18px;box-shadow:0 8px 30px rgba(0,0,0,.55)}
+#sealOverlay.hidden{display:none}
+#sealOverlay .seal-lines,#sealOverlay .seal-ring,#sealActorImg{display:none!important}
+#sealSkill{font-size:14px;padding:4px 14px;border-width:2px;max-width:100%}
+#sealBig{line-height:0}
+#sealBig .seal-svg,.seal-svg{width:min(140px,36vw)}
+.seal-chip .seal-svg,.seal-chip svg{width:22px;height:auto}
+#sealName{font-size:20px;line-height:1.2}
+#sealCount{font-size:13px}
+#sealProgress{width:min(340px,86%);height:8px;border-width:1px}
+#sealSeq{gap:4px;padding:0}
+.seal-chip{font-size:12px;padding:2px 9px}
+.seal-release{font-size:42px}
+#sealInputPanel{max-width:min(560px,96vw);padding:8px 10px}
+#sealInputTitle{font-size:15px}
+#sealInputSeq{margin:5px 0;gap:5px}
+#sealTimerBar{margin:4px 0 7px}
+.seal-input-btn{min-height:50px;font-size:11px;padding:4px 2px}
+.seal-input-btn svg{width:26px;height:26px}
+/* 3) Button contrast: pale/parchment surfaces always get dark text */
+.story-choice,.story-choices .big,.home-content .big.ghost,#screen-home .big.ghost,#screen-room .big.ghost,.mission-room .big.ghost,.profile-section .big.ghost,.tutorial-card .big.ghost,.redeem-card .big.ghost{background:#fff7df;color:#2b1608;border:2px solid #8a5a1e}
+.story-choice:hover,.story-choice:active,.home-content .big.ghost:hover,#screen-room .big.ghost:hover{background:#ffe9b8;color:#2b1608;border-color:#f77f00}
+.home-content .big:not(.primary):not(.coop),#screen-room .big:not(.primary):not(.coop){color:#2b1608}
+.home-content .big:not(.primary):not(.coop):not(.ghost),#screen-room .big:not(.primary):not(.coop):not(.ghost){background:#f3d9a4}
+.tutorial-card{color:#33204d}
+/* 4) Battle top HUD: ordered grid, no overlap in landscape */
+#battleTop{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px 8px;padding:5px 8px 3px;flex-wrap:initial}
+#tutorialBanner,#bossBar,#battleObjective,#turnOrderStrip,#timerBar{grid-column:1/-1}
+#turnBanner{justify-self:center;max-width:100%;font-size:14px;padding:4px 16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#battleVillageBtn{justify-self:end;white-space:nowrap;padding:4px 12px;font-size:13px}
+#battleObjective{width:auto;max-width:100%;font-size:12.5px;padding:2px 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#turnOrderStrip{position:static!important;transform:none;bottom:auto;justify-self:center;max-width:100%;padding:2px 6px}
+.turn-chip{font-size:11px;padding:2px 8px}
+.turn-chip.active{font-size:12px}
+#timerBar{justify-self:center;margin:0}
+@media (orientation:landscape) and (max-height:500px){
+  #centerHud{top:86px}
+  #skillBanner{font-size:15px;padding:4px 14px;max-height:48px}
+  #sealOverlay{bottom:84px;max-height:54dvh;padding:6px 10px 8px}
+  #sealBig .seal-svg{width:min(110px,30vw)}
+  #sealName{font-size:17px}
+  #battleTop{gap:2px 6px;padding:4px 8px 2px}
+  #battleObjective{font-size:11.5px}
+  #timerBar{display:none}
+  .turn-chip{font-size:10px;padding:1px 7px}
+}
