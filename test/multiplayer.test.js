@@ -30,7 +30,7 @@ class Client {
         const msg = JSON.parse(raw.toString());
         if (msg.type === 'error') this.errors.push(msg.message);
         if (msg.type === 'account') { this.account = msg.account; if (msg.token) this.token = msg.token; }
-        if (['search_results','clan_list','leaderboard','notify','dm','party_invite','matchmaking'].includes(msg.type)) this.metaMsgs.push(msg);
+        if (['search_results','clan_list','leaderboard','notify','dm','party_invite','matchmaking','world_joined','world_state','world_chat','world_party','world_party_invite','world_collected','pvp_challenge'].includes(msg.type)) this.metaMsgs.push(msg);
         if (msg.type === 'room_created' || msg.type === 'joined') {
           this.playerId = msg.playerId; this.code = msg.code; this.state = msg.state;
         }
@@ -535,6 +535,99 @@ async function main() {
     hunt.send({ type: 'action', action: { type: 'flee' } });
     await hunt.waitState(st => st.phase === 'finished');
     hunt.close();
+
+    // ---- final cumulative: AI tiers/boss, world presence/party/chat/collect, dedupe ----
+    check('AI tiers + boss phases helpers', srv.aiTierFor({ difficulty: 'easy' }, { kind: null, artKey: 'bandit' }) === 'easy' &&
+      srv.aiTierFor({ difficulty: 'hard' }, { kind: null, artKey: 'bandit' }) === 'hard' &&
+      srv.aiTierFor({ difficulty: 'easy' }, { kind: 'legendary', artKey: 'dragon' }) === 'boss' &&
+      srv.bossPhaseFor({ hp: 90, maxHp: 100 }) === 1 && srv.bossPhaseFor({ hp: 50, maxHp: 100 }) === 2 && srv.bossPhaseFor({ hp: 20, maxHp: 100 }) === 3);
+    const bossC = new Client('Boss'); await bossC.connect();
+    bossC.send({ type: 'create_room', mode: 'solo', stage: 6, missionId: 'dragon', difficulty: 'hard', player: { name: 'BossHunter', gender: 'male', element: 'water', color: '#4361ee', level: 10, team: ['kaito','yuna'] } });
+    await bossC.waitState(st => st.phase === 'battle');
+    const bossF = bossC.state.fighters.find(x => x.isEnemy);
+    check('boss fighter exposes boss bar fields + hard AI tier', bossF.isBoss === true && bossF.bossPhase === 1 && bossF.aiTier === 'boss');
+    bossC.send({ type: 'action', action: { type: 'flee' } });
+    await bossC.waitState(st => st.phase === 'finished'); bossC.close();
+
+    const w1 = new Client('W1'); await w1.connect();
+    const w2 = new Client('W2'); await w2.connect();
+    w1.send({ type: 'world_join', player: { name: 'WorldOne', gender: 'male', element: 'fire', color: '#e63946', level: 5, team: ['kaito','yuna'] } });
+    const wj1 = await w1.waitFor(m => m.type === 'world_joined');
+    w2.send({ type: 'world_join', player: { name: 'WorldTwo', gender: 'female', element: 'water', color: '#4361ee', level: 6, team: ['kaito','yuna'] } });
+    const wj2 = await w2.waitFor(m => m.type === 'world_joined');
+    check('world presence: second player sees first real player', (wj2.players || []).some(x => x.name === 'WorldOne'));
+    const wsState = await w1.waitFor(m => m.type === 'world_state' && (m.players || []).some(x => x.name === 'WorldTwo'), 6000).catch(() => null);
+    check('world presence sync reaches first player (zone interest)', !!wsState);
+    for (const mx of [320, 460, 600, 760]) { w1.send({ type: 'world_move', zone: 'village', x: mx, y: 0, face: 1, state: 'run' }); await sleep(180); }
+    w1.send({ type: 'world_collect', objectId: 'herb-v1' });
+    const collected = await w1.waitFor(m => m.type === 'world_collected', 6000).catch(() => null);
+    check('world exploration collect validated by proximity', !!collected && collected.gold > 0);
+    w1.send({ type: 'world_collect', objectId: 'herb-v1' });
+    await sleep(300);
+    check('world collect cannot repeat same spawn', w1.errors.some(e => /جُمع/.test(e)));
+    w2.send({ type: 'world_chat', channel: 'world', text: 'مرحبا بالعالم' });
+    const chatMsg = await w1.waitFor(m => m.type === 'world_chat' && /مرحبا/.test(m.text), 6000).catch(() => null);
+    check('world chat delivered to same-zone player', !!chatMsg);
+    w1.send({ type: 'world_party_invite', targetId: wj2.id });
+    const invite = await w2.waitFor(m => m.type === 'world_party_invite', 6000).catch(() => null);
+    check('world party invite delivered', !!invite);
+    if (invite) {
+      w2.send({ type: 'world_party_accept', partyId: invite.partyId });
+      const partyMsg = await w1.waitFor(m => m.type === 'world_party' && m.party && m.party.members.length === 2, 6000).catch(() => null);
+      check('world party formed with 2 members', !!partyMsg);
+      w1.send({ type: 'world_party_battle', missionId: 'wolf' });
+      await w1.waitState(st => st.phase === 'battle' && st.players.length === 2, 8000);
+      check('party battle integration: 2 real players vs scaled foe', w1.state.fighters.filter(f => f.isMain).length === 2 && w1.state.fighters.some(f => f.isEnemy));
+      w1.send({ type: 'action', action: { type: 'flee' } });
+      await sleep(400);
+    }
+    w1.close(); w2.close();
+
+    // duplicate actionId ignored (no double damage/turn)
+    const dup = new Client('Dup'); await dup.connect();
+    dup.send({ type: 'create_room', mode: 'solo', stage: 1, missionId: 'bandit', difficulty: 'easy', player: { name: 'DupHero', gender: 'male', element: 'fire', color: '#e63946', level: 8, team: ['kaito','yuna'] } });
+    await dup.waitState(st => st.phase === 'battle' && st.turnOwnerId === dup.playerId);
+    const foeBefore = dup.state.fighters.find(f => f.isEnemy).hp;
+    dup.send({ type: 'action', actionId: 'same-id-1', action: { type: 'attack' } });
+    await sleep(500);
+    const foeAfter1 = dup.state.fighters.find(f => f.isEnemy).hp;
+    dup.send({ type: 'action', actionId: 'same-id-1', action: { type: 'attack' } });
+    await sleep(500);
+    check('duplicate actionId does not double-apply', foeAfter1 <= foeBefore && dup.state.fighters.find(f => f.isEnemy).hp === foeAfter1);
+    dup.close();
+
+    // client final features present
+    const worldJs2 = fsx.readFileSync(path.join(pub, 'world.js'), 'utf8');
+    check('client world: presence interpolation party chat map collect', worldJs2.includes('world_join') && worldJs2.includes('remotes') && worldJs2.includes('world_party_invite') && worldJs2.includes('worldMap') && worldJs2.includes('world_collect'));
+    check('client UX/perf/sound: tutorial quality visibility boss bar disconnect', clientJs.includes('maybeTutorial') && clientJs.includes('applyQuality') && clientJs.includes('visibilitychange') && clientJs.includes('bossBar') && clientJs.includes('disconnectBanner') && clientJs.includes('seal-success') && clientJs.includes('boss-warn'));
+    check('client meta: pvp challenge clan points season', metaJs.includes('pvp_challenge') && metaJs.includes('clan points') || metaJs.includes('نقطة عشيرة'));
+
+
+    // PvP challenge accept/reject + clan ranking fields (functional, two accounts)
+    const pc1 = new Client('PC1'); await pc1.connect();
+    const pc2 = new Client('PC2'); await pc2.connect();
+    const sfx2 = Math.floor(Math.random() * 1e6);
+    pc1.send({ type: 'auth_register', username: 'chal' + sfx2, password: 'secret123', character: { name: 'Challenger' } });
+    await pc1.waitAccount(a => a.username === 'chal' + sfx2);
+    pc2.send({ type: 'auth_register', username: 'def' + sfx2, password: 'secret123', character: { name: 'Defender' } });
+    await pc2.waitAccount(a => a.username === 'def' + sfx2);
+    pc1.send({ type: 'meta', action: 'pvp_challenge', targetId: pc2.account.id });
+    const chalMsg = await pc2.waitFor(m => m.type === 'pvp_challenge', 6000).catch(() => null);
+    check('pvp challenge delivered to target', !!chalMsg);
+    if (chalMsg) {
+      pc2.send({ type: 'meta', action: 'pvp_challenge_accept', targetId: chalMsg.from });
+      await pc2.waitState(st => st.mode === 'arena' && st.players.length === 2, 8000);
+      check('pvp challenge accept creates arena room for both', pc2.state.players.length === 2);
+      pc2.send({ type: 'leave' }); await sleep(300);
+    }
+    pc1.send({ type: 'meta', action: 'clan_create', name: 'Clan' + sfx2 });
+    await pc1.waitAccount(a => !!a.clan);
+    check('clan created with points/activity fields', typeof pc1.account.clan.points === 'number' && Array.isArray(pc1.account.clan.activity));
+    pc1.send({ type: 'meta', action: 'clan_list' });
+    const clanListMsg = await pc1.waitFor(m => m.type === 'clan_list', 6000).catch(() => null);
+    check('clan ranking list sorted with rank+points', !!clanListMsg && clanListMsg.clans.length >= 1 && clanListMsg.clans[0].rank === 1 && typeof clanListMsg.clans[0].points === 'number');
+    pc1.close(); pc2.close();
+
     const healthQ = await (await fetch(`http://127.0.0.1:${PORT}/health`)).json();
     check('health reports storage mode honestly', typeof healthQ.storage === 'string' && healthQ.storage.length > 0, healthQ.storage);
 
