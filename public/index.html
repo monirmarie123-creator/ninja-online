@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>SHINOBI LEGENDS 🥷</title>
-<link rel="stylesheet" href="style.css?v=20261220c">
+<link rel="stylesheet" href="style.css?v=20261225a">
 <link rel="preload" as="image" href="assets/opening-art.webp">
 <link rel="preload" as="image" href="assets/poses/hero-male-idle.webp">
 <link rel="preload" as="image" href="assets/poses/hero-female-idle.webp">
@@ -186,7 +186,7 @@
     <div id="stage">
       <img class="arena-bg" id="arenaBg" src="assets/arena-bg.webp" alt="" aria-hidden="true"><div class="arena-floor" aria-hidden="true"></div>
       <div id="battleTop"><div id="tutorialBanner" class="hidden"></div>
-        <div id="turnBanner"></div>
+        <div id="turnBanner"></div><div id="battleObjective" class="hidden"></div>
         <button id="battleVillageBtn" class="chip btn" type="button">🏠 القرية</button><div id="turnOrderStrip"></div>
         <div id="timerBar"><div id="timerFill"></div></div>
       </div>
@@ -213,8 +213,11 @@
         <div class="seal-lines"></div>
         <img id="sealActorImg" alt="">
         <div class="seal-ring"></div>
+        <div id="sealSkill"></div>
         <div id="sealBig">🤟</div>
         <div id="sealName"></div>
+        <div id="sealCount"></div>
+        <div id="sealProgress"><i id="sealProgressFill"></i></div>
         <div id="sealSeq"></div>
       </div>
       <div id="rotateOverlay" class="hidden">
@@ -267,7 +270,7 @@
   </div>
 </div>
 <div id="toast" class="hidden"></div>
-<script src="app.js?v=20261220c"></script>
+<script src="app.js?v=20261225a"></script>
 <script src="meta.js?v=20261220b"></script>
 </body>
 </html>

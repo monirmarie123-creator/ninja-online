@@ -139,6 +139,33 @@ const STORY_CHAPTERS = [
  { n:10, mission:'zaroth', title:'الفصل 10: ملك الظلال زاروث', titleEn:'Chapter 10: Zaroth, Shadow King', npc:'الحكيم رينجي', npcEn:'Elder Renji', art:'ren', enemyArt:'boss', intro:[['الحكيم رينجي','Elder Renji','ren','زاروث كان حارس القرية قبل أن يبتلعه ختم الظلام. أنقذ قلبه إن استطعت.','Zaroth once guarded the village before the shadow seal consumed him. Save his heart if you can.'],['أنت','You','hero','لن أقاتل للانتقام... بل ليعيد النور إلى الجميع، حتى زاروث.','I fight not for revenge... but to return light to everyone, even Zaroth.'],['زاروث','Zaroth','boss','تعال يا أسطورة الشينوبي الصغيرة، ودع الظلام يختبر نورك!','Come, little shinobi legend, and let darkness test your light!']], outro:'تحطم ختم الظلام وعاد قلب القمر إلى القرية. صار اسمك أسطورة جديدة في قرية ضوء القمر.' },
 ];
 
+/* Cinematic scene-setting + a choice beat per chapter (clarity update 2026-12-25).
+   Original narration; choices change the hero's spoken resolve, not rewards. */
+const STORY_SCENES = {
+ 1:{place:'🌉 جسر القرية — قبيل الغروب',placeEn:'🌉 Village Bridge — before sunset',narr:'رائحة الخبز تختفي من السوق، وعربات الطعام واقفة خلف حاجز خشبي. أطفال القرية ينتظرون خلفك بصمت، وعيونهم تقول كل شيء.',narrEn:'The smell of bread is gone from the market; food carts stand behind a wooden barricade. The village children wait silently behind you, their eyes saying everything.',choice:['«سأعيد الطعام قبل أن ينام طفل جائعًا.»','«من يسرق خبز القرية، يواجهني أنا.»'],choiceEn:['"I will return the food before any child sleeps hungry."','"Whoever steals the village bread faces me."'],resp:'يشدّ الحكيم رينجي على يدك: «هذا هو قلب الشينوبي. اذهب، والقرية كلها خلفك.»',respEn:'Elder Renji grips your hand: "That is the heart of a shinobi. Go — the whole village stands behind you."'},
+ 2:{place:'🏮 أسطح قرية ضوء القمر — منتصف الليل',placeEn:'🏮 Moonlight Village rooftops — midnight',narr:'الفوانيس التي كانت تحرس الأسوار اختفت واحدًا تلو الآخر، وصار الليل أثقل. خطوات خفيفة تعبر السطوح فوق رأسك.',narrEn:'The lanterns that guarded the walls vanished one by one, and the night grew heavier. Light footsteps cross the rooftops above you.',choice:['«سأعيد كل فانوس إلى مكانه الليلة.»','«الظلال لا تخيف من يحمل النور.»'],choiceEn:['"Tonight every lantern returns to its place."','"Shadows do not frighten one who carries light."'],resp:'تهمس هانا وهي تسلّمك حبلها: «لا تدعه يهرب هذه المرة. القرية تثق بعينيك.»',respEn:'Hana whispers, handing you her rope: "Do not let him escape this time. The village trusts your eyes."'},
+ 3:{place:'🎋 غابة البامبو — فجر ضبابي',placeEn:'🎋 Bamboo Forest — misty dawn',narr:'الضباب يبتلع الطريق، وعواء بعيد يهزّ سيقان البامبو. الذئب لا يطارد فريسة... إنه يحرس شيئًا.',narrEn:'Mist swallows the path and a distant howl shakes the bamboo. The wolf is not hunting prey... it is guarding something.',choice:['«سأحرّر الذئب، لا أن أقتله.»','«أرني ما تحرسه يا ذئب الظلال.»'],choiceEn:['"I will free the wolf, not kill it."','"Show me what you guard, Shadow Wolf."'],resp:'تخفض هانا قوسها ببطء: «قلبك يرى ما لا تراه العيون. كن حذرًا.»',respEn:'Hana slowly lowers her bow: "Your heart sees what eyes cannot. Be careful."'},
+ 4:{place:'🌊 خليج القمر — سفينة القراصنة',placeEn:'🌊 Moon Bay — the pirate ship',narr:'أشرعة سوداء تتمايل فوق ماء هادئ، وصناديق مختومة بشعار عشيرة الظلال تُحمَل إلى العنبر. إن أبحرت السفينة، ضاعت الشظايا.',narrEn:'Black sails sway over calm water as crates sealed with the Shadow Clan mark are loaded below deck. If the ship sails, the shards are lost.',choice:['«سأصعد وحدي، وأغرق مخططهم.»','«البحر شاهد: لن تبحر هذه السفينة.»'],choiceEn:['"I board alone, and sink their plan."','"The sea is my witness: this ship will not sail."'],resp:'يضرب كايتو صدره بقبضته: «دوريتنا تغطي الشاطئ. السفينة لك يا بطل.»',respEn:'Kaito thumps his chest: "Our patrol covers the shore. The ship is yours, hero."'},
+ 5:{place:'📚 برج المكتبة — منتصف الليل',placeEn:'📚 Library Tower — midnight',narr:'رسالة سوداء بلا توقيع، وساعة تقترب من منتصف الليل. حياة الحكيم رينجي معلّقة بين ظلٍّ واحد وخطوة واحدة.',narrEn:'An unsigned black letter, and a clock nearing midnight. Elder Renji\'s life hangs between one shadow and one step.',choice:['«لن يمرّ من خلالي.»','«الليلة أنا جدار القرية.»'],choiceEn:['"He will not pass through me."','"Tonight, I am the village wall."'],resp:'تطفئ ساكي المصباح وتهمس: «احمِ معلّمنا... واحمِ نفسك أيضًا.»',respEn:'Saki dims the lamp and whispers: "Protect our teacher... and protect yourself too."'},
+ 6:{place:'⛩️ البوابة القديمة — قلب القمر',placeEn:'⛩️ The Old Gate — the Moon Heart',narr:'خلف البوابة الحجرية ينبض قلب القمر، نور القرية منذ مئة عام. إن انطفأ، غرقت القرية في ظلام لا ينتهي.',narrEn:'Behind the stone gate beats the Moon Heart, the village light for a hundred years. If it dies, the village drowns in endless dark.',choice:['«نور القرية أمانة في عنقي.»','«لن يطفئ أحد قلب القمر وأنا حي.»'],choiceEn:['"The village light is a trust on my shoulders."','"No one extinguishes the Moon Heart while I live."'],resp:'تفتح ساكي سجل الحراس بيد ترتجف: «اسمك سيُكتب هنا إن عدت منتصرًا.»',respEn:'Saki opens the guardian records with a trembling hand: "Your name will be written here if you return victorious."'},
+ 7:{place:'🛒 سوق القرية — عاصفة تقترب',placeEn:'🛒 Village Market — a storm approaches',narr:'أكشاك السوق تفرغ بسرعة، والريح تحمل رائحة مطر وحديد. قائدة العاصفة السوداء تجمع الشظايا أمام أعين الناس.',narrEn:'Market stalls empty fast; the wind carries rain and iron. The Black Storm captain gathers shards before everyone\'s eyes.',choice:['«سأواجهها بعيدًا عن الناس.»','«العاصفة تنتهي هنا.»'],choiceEn:['"I will face her away from the people."','"The storm ends here."'],resp:'يُخلي كايتو السوق ويومئ لك: «الناس بأمان. أرِها من يحمي هذه القرية.»',respEn:'Kaito clears the market and nods: "The people are safe. Show her who protects this village."'},
+ 8:{place:'🪨 العرش الحجري — بوابة الجبل',placeEn:'🪨 Stone Throne — the mountain gate',narr:'كل خطوة نحو البوابة تهزّ الأرض تحت قدميك. الأوني لا يعرف الخوف، لكنه يعرف شيئًا واحدًا: لا أحد يعبر.',narrEn:'Every step toward the gate shakes the earth beneath you. The oni knows no fear, but it knows one thing: no one passes.',choice:['«الحجم لا يصنع الأسطورة.»','«سأعبر، ولو اهتزّ الجبل.»'],choiceEn:['"Size does not make a legend."','"I will pass, even if the mountain shakes."'],resp:'تضع يونا الجرعة في يدك وتشدّ عليها: «عُد إليّ سالمًا. هذا أمر المعالجة.»',respEn:'Yuna presses the potion into your hand: "Come back to me safe. That is a healer\'s order."'},
+ 9:{place:'🐉 قمة الجبل — تنين القمر',placeEn:'🐉 Mountain Peak — the Moon Dragon',narr:'الغيوم تنشقّ عن جناحين يغطيان القمر. التنين الأسطوري يستيقظ غاضبًا، وختم الظلام يشتعل على قلبه.',narrEn:'Clouds split around wings that cover the moon. The legendary dragon wakes in rage, the shadow seal burning on its heart.',choice:['«سأكسر الختم عن قلبك يا صديقي القديم.»','«لن أقاتل أسطورة... سأحرّرها.»'],choiceEn:['"I will break the seal on your heart, old friend."','"I will not fight a legend... I will free it."'],resp:'تهمس يونا والريح تعصف: «التنين يسمع القلوب لا السيوف. تذكّر ذلك.»',respEn:'Yuna whispers against the wind: "The dragon hears hearts, not swords. Remember that."'},
+ 10:{place:'👑 عرش الظلال — المواجهة الأخيرة',placeEn:'👑 Shadow Throne — the final confrontation',narr:'كل الطرق التي مشيتها، وكل من حمَيتَهم، يقفون خلفك الآن بصمت. زاروث ينتظر... وكان يومًا واحدًا منكم.',narrEn:'Every road you walked and everyone you protected now stands silently behind you. Zaroth waits... and he was once one of you.',choice:['«جئت أعيدك إلى النور، لا أن أدفنك في الظلام.»','«من أجل القرية، ومن أجلك أيضًا.»'],choiceEn:['"I came to return you to the light, not bury you in darkness."','"For the village — and for you too."'],resp:'صوت الحكيم رينجي يصلك كأنه بجانبك: «أنت لم تعد تلميذي... أنت أسطورة القرية.»',respEn:'Elder Renji\'s voice reaches you as if beside you: "You are no longer my student... you are the village legend."'},
+};
+const STORY_OUTROS_EN = {
+ 1:'The bandits fled, leaving a map marked with a black lantern. Who is paying them?',
+ 2:'The thief fell and confessed: the Shadow Clan is gathering the Moon Heart shards. The plot is becoming clear.',
+ 3:'The wolf broke free of the seal for a moment, then vanished. On its collar: the smell of sea salt... and a pirate ship\'s name.',
+ 4:'The crates sank, but the captain whispered: "The assassin comes to your village tonight."',
+ 5:'The assassin vanished in smoke, leaving a dagger engraved: "The Old Gate."',
+ 6:'The guard fell, but the gate had been opened from inside. The traitor knows the village well.',
+ 7:'Before falling, the captain whispered: "The legendary dragon has awakened beneath the mountain."',
+ 8:'The throne door shattered, and from the mountain depths came a dragon roar that shook the sky.',
+ 9:'The dragon calmed and bowed to you in respect. Behind it, Zaroth\'s throne finally appeared.',
+ 10:'The shadow seal shattered and the Moon Heart returned to the village. Your name became a new legend in Moonlight Village.',
+};
+
 // ---------- i18n ----------
 let lang = localStorage.getItem('shinobi-lang') || 'ar';
 const T = {
@@ -692,6 +719,8 @@ function fighterHTML(f, idx, total, isFoe) {
     <div class="art"><img class="fighter-img" src="${poseFor(f,'idle') || cutFor(f)}" alt="" draggable="false"></div>
     <div class="ground-shadow"></div>
     <div class="turn-ring"></div>
+    ${state.turnFighterId === f.id && f.alive ? `<div class="turn-arrow">▼<span>${lang === 'ar' ? 'دوره الآن' : 'ACTING'}</span></div>` : ''}
+    <div class="target-marker">🎯<span>${lang === 'ar' ? 'الهدف' : 'TARGET'}</span></div>
   </div>`;
 }
 function renderBattle() {
@@ -715,6 +744,15 @@ function renderBattle() {
   $('#turnBanner').textContent = state.phase === 'finished' ? t('battleOver')
     : `${t('round')} ${state.round} • ${myTurn ? '🎯 ' + fName(active) + ' — ' + t('pickMove') : t('waitingTurn') + ' ' + (active ? fName(active) : '...')}`;
   $('#battleLog').innerHTML = (lang === 'en' && state.logEn ? state.logEn : state.log).slice(-3).map(escapeHtml).join('<br>');
+  const objEl = $('#battleObjective');
+  if (objEl) {
+    const foe = foes.find(f => f.alive);
+    let obj = '';
+    if (state.phase === 'battle' && state.mode === 'solo' && state.missionId === 'training') obj = lang === 'ar' ? '🎯 الهدف: تعلّم خطوة واحدة في كل دور — اتبع التعليمات الصفراء' : '🎯 Objective: learn one step per turn — follow the yellow guide';
+    else if (state.phase === 'battle' && state.mode === 'solo' && state.missionId === 'teacher') obj = lang === 'ar' ? '🏫 الهدف: طبّق ما تعلمته ضد المعلم رينجي — لن يؤذيك حقًا' : '🏫 Objective: use what you learned vs Teacher Renji — he will not truly hurt you';
+    else if (state.phase === 'battle' && foe) obj = (lang === 'ar' ? '🎯 الهدف: اهزم ' : '🎯 Objective: defeat ') + fName(foe) + (myTurn ? (lang === 'ar' ? ' — اختر حركتك من الأيقونات تحت' : ' — pick your move from the icons below') : '');
+    objEl.textContent = obj; objEl.classList.toggle('hidden', !obj);
+  }
   $('#battleLog').scrollTop = 1e6;
 
   if (active) {
@@ -775,10 +813,11 @@ function skillTip(s, element) {
 }
 function actBtn(action, icon, label, opts = {}) {
   const dis = opts.disabled ? 'disabled' : '';
-  const cost = opts.cost != null ? `<span class="cost">${opts.cost}</span>` : ''; const cdBadge = opts.cooldown > 0 ? `<span class="cooldown">⏳${opts.cooldown}</span>` : '';
+  const cost = opts.cost != null ? `<span class="cost" title="CP">🔵${opts.cost}</span>` : ''; const cdBadge = opts.cooldown > 0 ? `<span class="cooldown">${lang === 'ar' ? 'انتظر' : 'wait'} ⏳${opts.cooldown}</span>` : '';
+  const lockBadge = opts.locked ? `<span class="lock-badge">🔒 Lv${opts.locked}</span>` : '';
   const pic = opts.element ? skillPicture(icon, opts.element) : `<span class="icon">${icon}</span>`;
   return `<button class="act ${opts.cls || ''} ${opts.selected ? 'selected' : ''}" data-action="${action}" ${opts.skill ? `data-skill="${opts.skill}"` : ''} ${opts.tip ? `data-tip="${escapeHtml(opts.tip)}"` : ''} ${dis} title="${escapeHtml(opts.tip || label)}">
-    ${cost}${cdBadge}${pic}<span class="label">${label}</span></button>`;
+    ${cost}${cdBadge}${lockBadge}${pic}<span class="label">${label}</span></button>`;
 }
 
 function renderActions(active, myTurn) {
@@ -799,11 +838,11 @@ function renderActions(active, myTurn) {
   ].join('');
   bar.innerHTML = core + [
     actBtn('ninjutsu-menu', ELEMENTS[active.element].icon, t('ninjutsu'), { selected: subMenu === 'ninjutsu', element: active.element }),
-    actBtn('taijutsu', cat.taijutsu.icon || '👊', t('taijutsu'), { cost: cat.taijutsu.cost, cooldown: cd(cat.taijutsu.id), disabled: skillDis(cat.taijutsu), element: active.element, tip: skillTip(cat.taijutsu, active.element) }),
-    actBtn('genjutsu', cat.genjutsu.icon || '👁️', t('genjutsu'), { cost: cat.genjutsu.cost, cooldown: cd(cat.genjutsu.id), disabled: skillDis(cat.genjutsu), element: active.element, tip: skillTip(cat.genjutsu, active.element) }),
+    actBtn('taijutsu', cat.taijutsu.icon || '👊', t('taijutsu'), { cost: cat.taijutsu.cost, cooldown: cd(cat.taijutsu.id), disabled: skillDis(cat.taijutsu), locked: active.level < cat.taijutsu.level ? cat.taijutsu.level : 0, element: active.element, tip: skillTip(cat.taijutsu, active.element) }),
+    actBtn('genjutsu', cat.genjutsu.icon || '👁️', t('genjutsu'), { cost: cat.genjutsu.cost, cooldown: cd(cat.genjutsu.id), disabled: skillDis(cat.genjutsu), locked: active.level < cat.genjutsu.level ? cat.genjutsu.level : 0, element: active.element, tip: skillTip(cat.genjutsu, active.element) }),
     actBtn('defend', '🛡️', t('defend')),
     actBtn('item', '🧪', t('items') + ' ' + active.potions, { disabled: active.potions <= 0 }),
-    actBtn('ultimate', cat.ultimate.icon, t('ultimate'), { cls: 'ultimate', cost: cat.ultimate.cost, cooldown: cd(cat.ultimate.id), disabled: skillDis(cat.ultimate), element: active.element, tip: skillTip(cat.ultimate, active.element) }),
+    actBtn('ultimate', cat.ultimate.icon, t('ultimate'), { cls: 'ultimate', cost: cat.ultimate.cost, cooldown: cd(cat.ultimate.id), disabled: skillDis(cat.ultimate), locked: active.level < cat.ultimate.level ? cat.ultimate.level : 0, element: active.element, tip: skillTip(cat.ultimate, active.element) }),
     companionsAlive >= 2 ? actBtn('combined', '🌟', t('combined'), { cls: 'combined', cost: 30, disabled: !active.isMain || (me.combinedCooldown || 0) > 0 || active.chakra < 30 }) : '',
     active.role === 'support' ? actBtn('support-menu', '💚', t('support'), { cost: 16, disabled: active.chakra < 16, selected: subMenu === 'support' }) : '',
     active.isMain && me.summon ? actBtn('summon', '🐉', t('summon'), { cls: 'summon', disabled: me.summonUsed }) : '',
@@ -812,7 +851,7 @@ function renderActions(active, myTurn) {
   if (subMenu === 'ninjutsu') {
     const loadout = active.isMain && me.loadout && me.loadout.length ? me.loadout : null;
     sub.innerHTML = cat.ninjutsu.filter(s => !loadout || loadout.includes(s.id)).map(s =>
-      actBtn('ninjutsu', s.icon, lang === 'ar' ? s.name : s.nameEn, { skill: s.id, cost: s.cost, cooldown: cd(s.id), disabled: skillDis(s), element: active.element, tip: skillTip(s, active.element) })).join('');
+      actBtn('ninjutsu', s.icon, lang === 'ar' ? s.name : s.nameEn, { skill: s.id, cost: s.cost, cooldown: cd(s.id), disabled: skillDis(s), locked: active.level < s.level ? s.level : 0, element: active.element, tip: skillTip(s, active.element) })).join('');
     sub.classList.remove('hidden');
   } else if (subMenu === 'support') {
     sub.innerHTML =
@@ -823,6 +862,11 @@ function renderActions(active, myTurn) {
   bar.insertAdjacentHTML('beforeend', `<button class="act core ${autoBattle ? 'selected' : ''}" id="autoBtn" title="${lang === 'ar' ? 'قتال تلقائي' : 'Auto battle'}"><span class="icon">🤖</span><span class="label">${lang === 'ar' ? 'تلقائي' : 'Auto'}${autoBattle ? ' ✅' : ''}</span></button>`);
   const autoBtn = $('#autoBtn');
   if (autoBtn) autoBtn.onclick = () => { autoBattle = !autoBattle; localStorage.setItem('shinobi-auto', autoBattle ? '1' : '0'); AudioFX.sfx('tap'); renderBattle(); };
+  if (state.mode === 'solo' && state.missionId === 'training' && !profile.tutorialDone) {
+    const need = (TUTORIAL_STEPS[Math.min(profile.tutorialStep || 0, TUTORIAL_STEPS.length - 1)] || [])[0];
+    const map = { attack: 'attack', charge: 'charge', ninjutsu: 'ninjutsu-menu', defend: 'defend', flee: 'flee' };
+    document.querySelectorAll('#actionBar .act').forEach(b => { if (b.dataset.action === map[need]) b.classList.add('guide-pulse'); });
+  }
   document.querySelectorAll('#actionBar .act, #subActions .act').forEach(btn => {
     if (btn.dataset.tip) { // long-press / hover tooltip
       let pressTimer = null, longPressed = false;
@@ -858,6 +902,7 @@ async function pumpEvents() {
   while (eventQueue.length) {
     const ev = eventQueue.shift();
     try { await animateEvent(ev); } catch {}
+    document.querySelectorAll('.acting-now,.targeted-now').forEach(el => el.classList.remove('acting-now', 'targeted-now'));
   }
   animating = false;
 }
@@ -925,10 +970,15 @@ async function animateEvent(ev) {
   const stage = $('#stage'), fx = $('#fxLayer');
   const actorF = state.fighters.find(x => x.id === ev.actorId);
   const targetF = state.fighters.find(x => x.id === ev.targetId);
+  if (actor) actor.classList.add('acting-now');
+  if (target && target !== actor) target.classList.add('targeted-now');
 
   if (ev.seals && ev.seals.length && actor) {
     actor.classList.add('sealing'); setPose(actor, actorF, 'cast');
     const ov = $('#sealOverlay'), big = $('#sealBig'), nm = $('#sealName'), seq = $('#sealSeq'), img = $('#sealActorImg');
+    const sealSkill = $('#sealSkill'), sealCount = $('#sealCount'), sealFill = $('#sealProgressFill');
+    if (sealSkill) sealSkill.textContent = (ev.icon || '🤟') + ' ' + (lang === 'ar' ? (ev.skillName || '') : (ev.skillNameEn || ev.skillName || '')) + (actorF ? ' — ' + fName(actorF) : '');
+    if (sealFill) sealFill.style.width = '0%';
     if (img) img.src = poseFor(actorF, 'cast') || cutFor(actorF);
     if (seq) seq.innerHTML = ev.seals.map(x => `<span class="seal-chip">${sealSVG(x, true)}<span>${SEAL_NAMES[x] ? SEAL_NAMES[x][lang === 'ar' ? 0 : 1] : x}</span></span>`).join('');
     if (ov) ov.classList.remove('hidden');
@@ -938,25 +988,30 @@ async function animateEvent(ev) {
       if (big) { big.innerHTML = sealSVG(seal); big.classList.remove('seal-pop'); void big.offsetWidth; big.classList.add('seal-pop'); }
       if (nm) nm.textContent = SEAL_NAMES[seal] ? SEAL_NAMES[seal][lang === 'ar' ? 0 : 1] : seal;
       if (chips[i]) chips[i].classList.add('lit');
+      if (sealCount) sealCount.textContent = (lang === 'ar' ? 'ختم ' : 'Seal ') + (i + 1) + ' / ' + ev.seals.length;
+      if (sealFill) sealFill.style.width = Math.round(100 * (i + 1) / ev.seals.length) + '%';
       AudioFX.sfx('seal');
       spawnParticles(actor, 7 + i * 3); /* chakra gathering grows per seal */
-      await sleep(300);
+      await sleep(470); /* slower: each two-hand pose is readable */
     }
     if (big) big.innerHTML = `<span class="seal-release">${(ELEMENTS[ev.element] || ELEMENTS.fire).icon}</span>`;
-    if (nm) nm.textContent = lang === 'ar' ? 'إطلاق!' : 'Release!';
-    spawnBurst(actor, ev.element, 16);
+    if (nm) nm.textContent = lang === 'ar' ? '💥 إطلاق!' : '💥 Release!';
+    if (sealCount) sealCount.textContent = lang === 'ar' ? 'اكتملت الأختام!' : 'Seals complete!';
+    if (ov) ov.classList.add('seal-flash');
+    spawnBurst(actor, ev.element, 22);
     AudioFX.sfx('launch', ev.element);
-    await sleep(240);
+    await sleep(450);
+    if (ov) ov.classList.remove('seal-flash');
     if (ov) ov.classList.add('hidden');
     actor.classList.remove('sealing');
   }
   if (ev.skillName) {
     const banner = $('#skillBanner');
-    banner.textContent = `${ev.icon || ''} ${lang === 'ar' ? ev.skillName : (ev.skillNameEn || ev.skillName)}`;
+    banner.textContent = `${ev.icon || ''} ${actorF ? fName(actorF) + ': ' : ''}${lang === 'ar' ? ev.skillName : (ev.skillNameEn || ev.skillName)}`;
     banner.classList.remove('hidden');
     banner.classList.toggle('ultimate-banner', ev.kind === 'ultimate' || ev.kind === 'combined');
     AudioFX.sfx(ev.kind === 'ultimate' || ev.kind === 'combined' ? 'ultimate' : 'skill');
-    setTimeout(() => banner.classList.add('hidden'), 1500);
+    setTimeout(() => banner.classList.add('hidden'), 2200);
   }
   if (['attack', 'skill', 'ultimate', 'combined', 'pet-attack', 'pet-heal'].includes(ev.kind) && actor && target) {
     const isGen = ev.category === 'genjutsu';
@@ -994,9 +1049,13 @@ async function animateEvent(ev) {
     };
     if (isTai) {
       actor.style.zIndex = '14';
-      AudioFX.sfx('whoosh');
+      /* wind-up: crouch and gather before the run so the attack reads clearly */
+      setPose(actor, actorF, 'defend'); actor.classList.add('windup');
+      spawnDust(actor); AudioFX.sfx('whoosh');
+      await sleep(300);
+      actor.classList.remove('windup');
       const runDx = dx - dir * Math.min(82, Math.abs(dx) * 0.34), runDy = dy * 0.82;
-      const out = await moveFighter(actor, actorF, runDx, runDy, 640, false);
+      const out = await moveFighter(actor, actorF, runDx, runDy, 780, false);
       const strikes = ev.kind === 'pet-attack' ? ['🐾', '🐾'] : ['👊', '🦵', '👊'];
       const poseSeq = ['punch', 'kick', 'punch'];
       for (let i = 0; i < strikes.length; i++) {
@@ -1014,20 +1073,20 @@ async function animateEvent(ev) {
           target.classList.add('hurt', 'knockback');
         }
         spawnBurst(target, ev.element, ev.crit ? 16 : 9);
-        await sleep(230);
+        await sleep(320);
         target.classList.remove('hurt', 'knockback');
       }
       actor.classList.remove('tai-strike');
       if (ev.dodged) await reactTarget(false);
       else setPose(target, targetF, targetF && targetF.alive ? 'idle' : 'defeat');
       feedback();
-      await sleep(280);
+      await sleep(420);
       /* run back home with facing flipped, easing out then settling */
       const back = el => el.animate([
         { transform: `translate(${runDx}px,${runDy}px) scale(1.12)`, offset: 0 },
         { transform: `translate(${runDx * .55}px,${runDy * .55 - 6}px) scale(1.06)`, offset: .45 },
         { transform: 'translate(0px,0px) scale(1)', offset: 1 },
-      ], { duration: 580, easing: 'cubic-bezier(.45,.02,.25,1)', fill: 'forwards' });
+      ], { duration: 700, easing: 'cubic-bezier(.45,.02,.25,1)', fill: 'forwards' });
       setPose(actor, actorF, 'run'); actor.classList.add('moving', 'returning');
       const ghostTimer = setInterval(() => spawnGhost(actor), 90);
       try { await back(actor).finished; } catch {}
@@ -1045,9 +1104,12 @@ async function animateEvent(ev) {
       spawnBurst(target, 'wind', 14);
       await reactTarget(false);
       feedback();
-      await sleep(240);
+      await sleep(430);
     } else if (isNin || ev.kind === 'pet-heal') {
       setPose(actor, actorF, 'cast'); actor.classList.add('casting');
+      /* gather: visible chakra charge-up before the projectile launches */
+      spawnParticles(actor, 18); spawnBurst(actor, ev.element, 8);
+      await sleep(420);
       const el = ELEMENTS[ev.element] || ELEMENTS.fire;
       const glyph = ev.kind === 'pet-heal' ? '💚' : (ev.icon || el.icon);
       const shots = cinematic ? 3 : 1;
@@ -1070,7 +1132,7 @@ async function animateEvent(ev) {
           { transform: 'translate(-50%,-50%) scale(.5) rotate(0deg)', offset: 0 },
           { transform: `translate(calc(-50% + ${(tx - sx) * 0.5}px), calc(-50% + ${(ty - sy) * 0.5 - arc}px)) scale(1.2) rotate(${dir * 300}deg)`, offset: 0.52 },
           { transform: `translate(calc(-50% + ${tx - sx}px), calc(-50% + ${ty - sy}px)) scale(1.55) rotate(${dir * 600}deg)`, offset: 1 },
-        ], { duration: 660, delay: i * 140, easing: 'cubic-bezier(.3,.65,.4,1)', fill: 'forwards' });
+        ], { duration: 860, delay: i * 170, easing: 'cubic-bezier(.3,.65,.4,1)', fill: 'forwards' });
         flights.push(anim.finished.catch(() => {}).then(() => { clearInterval(trail); proj.remove(); }));
       }
       await Promise.all(flights);
@@ -1080,7 +1142,7 @@ async function animateEvent(ev) {
       if (cinematic) { const fl = document.createElement('div'); fl.className = 'impact-flash'; fx.appendChild(fl); setTimeout(() => fl.remove(), 420); }
       await reactTarget(cinematic);
       feedback();
-      await sleep(260);
+      await sleep(430);
     }
     if (cinematic) stage.classList.remove('cinematic');
   }
@@ -1174,10 +1236,10 @@ function spawnNumber(el, text, cls) {
   const r = el.getBoundingClientRect(), s = stage.getBoundingClientRect();
   const d = document.createElement('div');
   d.className = 'dmg ' + cls; d.textContent = text;
-  d.style.left = (r.left - s.left + r.width / 2 - 34) + 'px';
-  d.style.top = (r.top - s.top + 14) + 'px';
+  d.style.left = (r.left - s.left + r.width / 2) + 'px';
+  d.style.top = (r.top - s.top - 6) + 'px';
   fx.appendChild(d);
-  setTimeout(() => d.remove(), 1150);
+  setTimeout(() => d.remove(), 1600);
 }
 setInterval(() => {
   const fill = $('#timerFill');
@@ -1329,24 +1391,50 @@ function renderStory() {
 }
 function openStoryDialogue(n) {
   const ch = STORY_CHAPTERS.find(x => x.n === n); if (!ch) return;
-  storyDialogueState = { chapter: ch, index: 0 };
+  storyDialogueState = { chapter: ch, index: -1, choice: null };
   renderStoryDialogue();
   $('#storyDialogue').scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 function renderStoryDialogue() {
   const box = $('#storyDialogue'); if (!box || !storyDialogueState) return;
   const ar = lang === 'ar'; const { chapter: ch, index } = storyDialogueState;
-  const line = ch.intro[index];
+  const scene = STORY_SCENES[ch.n] || {};
+  const total = ch.intro.length + 2; /* scene card + lines + choice */
+  const stepNo = Math.min(total, index + 2);
   box.classList.remove('hidden');
-  box.innerHTML = `<div class="dialogue-head"><strong>${ar ? ch.title : ch.titleEn}</strong><span>${index + 1}/${ch.intro.length}</span></div>
-    <div class="dialogue-body"><img src="${storyArt(line[2])}" alt=""><div><strong>${ar ? line[0] : line[1]}</strong><p>${ar ? line[3] : line[4]}</p></div></div>
-    <div class="actions">
-      ${index < ch.intro.length - 1 ? `<button class="big primary" id="storyNext">${ar ? 'التالي ▶' : 'Next ▶'}</button>` : `<button class="big primary" id="storyStart">⚔️ ${ar ? 'ابدأ قتال الفصل 1 ضد 1' : 'Start chapter 1v1 battle'}</button>`}
+  const head = `<div class="dialogue-head"><strong>📖 ${ar ? ch.title : ch.titleEn}</strong><span>${stepNo}/${total}</span></div>
+    <div class="story-progress"><i style="width:${Math.round(100 * stepNo / total)}%"></i></div>`;
+  const start = () => { const mission = SOLO_MISSIONS.find(m => m.id === ch.mission); profile.soloMission = ch.mission; profile.pendingStory = ch.n; saveProfile(); createRoom('solo', mission ? mission.stage : ch.n, { missionId: ch.mission }); };
+  let body = '', actions = '';
+  if (index < 0) {
+    /* cinematic chapter card: place + narrator scene-setting */
+    body = `<div class="story-scene"><div class="story-place">${ar ? scene.place : scene.placeEn}</div>
+      <img class="story-scene-art" src="${storyArt(ch.enemyArt)}" alt="">
+      <p class="story-narrator">🎬 ${ar ? scene.narr : scene.narrEn}</p>
+      <p class="sub">${ar ? 'الهدف: واجه ' : 'Objective: face '}<strong>${ar ? ch.intro[ch.intro.length - 1][0] : ch.intro[ch.intro.length - 1][1]}</strong> ${ar ? 'في قتال 1 ضد 1' : 'in a 1v1 battle'}</p></div>`;
+    actions = `<button class="big primary" id="storyNext">${ar ? 'ابدأ المشهد ▶' : 'Begin scene ▶'}</button>`;
+  } else if (index < ch.intro.length) {
+    const line = ch.intro[index];
+    const isHero = line[2] === 'hero';
+    body = `<div class="dialogue-body ${isHero ? 'hero-line' : ''}"><img src="${storyArt(line[2])}" alt=""><div><strong>${ar ? line[0] : line[1]}</strong><p class="dialogue-text">«${ar ? line[3] : line[4]}»</p></div></div>`;
+    actions = `<button class="big primary" id="storyNext">${index < ch.intro.length - 1 ? (ar ? 'التالي ▶' : 'Next ▶') : (ar ? 'قرارك ▶' : 'Your decision ▶')}</button>`;
+  } else if (storyDialogueState.choice == null) {
+    const choices = ar ? scene.choice : scene.choiceEn;
+    body = `<div class="dialogue-body hero-line"><img src="${storyArt('hero')}" alt=""><div><strong>${ar ? 'ماذا تقول قبل القتال؟' : 'What do you say before the battle?'}</strong>
+      <div class="story-choices">${(choices || []).map((c, i) => `<button class="big ghost story-choice" data-choice="${i}">${c}</button>`).join('')}</div></div></div>`;
+    actions = '';
+  } else {
+    const choices = ar ? scene.choice : scene.choiceEn;
+    body = `<div class="dialogue-body hero-line"><img src="${storyArt('hero')}" alt=""><div><strong>${ar ? 'أنت' : 'You'}</strong><p class="dialogue-text">${choices[storyDialogueState.choice]}</p>
+      <p class="story-narrator">${ar ? scene.resp : scene.respEn}</p></div></div>`;
+    actions = `<button class="big primary" id="storyStart">⚔️ ${ar ? 'ابدأ قتال الفصل 1 ضد 1' : 'Start chapter 1v1 battle'}</button>`;
+  }
+  box.innerHTML = head + body + `<div class="actions">${actions}
       <button class="big ghost" id="storySkip">${ar ? 'تخطي الحوار والقتال' : 'Skip dialogue & fight'}</button>
       <button class="big ghost" id="storyClose">${ar ? 'عودة للقرية' : 'Back to village'}</button>
     </div>`;
-  const next = $('#storyNext'); if (next) next.onclick = () => { storyDialogueState.index += 1; renderStoryDialogue(); };
-  const start = () => { const mission = SOLO_MISSIONS.find(m => m.id === ch.mission); profile.soloMission = ch.mission; profile.pendingStory = ch.n; saveProfile(); createRoom('solo', mission ? mission.stage : ch.n, { missionId: ch.mission }); };
+  const next = $('#storyNext'); if (next) next.onclick = () => { storyDialogueState.index += 1; AudioFX.sfx('tap'); renderStoryDialogue(); };
+  box.querySelectorAll('[data-choice]').forEach(b => b.onclick = () => { storyDialogueState.choice = Number(b.dataset.choice); AudioFX.sfx('tap'); renderStoryDialogue(); });
   const startBtn = $('#storyStart'); if (startBtn) startBtn.onclick = start;
   $('#storySkip').onclick = start;
   $('#storyClose').onclick = () => { box.classList.add('hidden'); storyDialogueState = null; };
@@ -1356,7 +1444,8 @@ function showStoryOutro(ch) {
   const ar = lang === 'ar';
   box.classList.remove('hidden');
   box.innerHTML = `<div class="dialogue-head"><strong>🏆 ${ar ? ch.title : ch.titleEn}</strong></div>
-    <div class="dialogue-body"><img src="${storyArt('hero')}" alt=""><div><strong>${ar ? 'نهاية الفصل' : 'Chapter complete'}</strong><p>${ar ? ch.outro : 'Chapter complete. The next chapter is now unlocked in the village.'}</p></div></div>
+    <div class="dialogue-body hero-line"><img src="${storyArt('hero')}" alt=""><div><strong>🏆 ${ar ? 'نهاية الفصل' : 'Chapter complete'}</strong><p class="dialogue-text">${ar ? ch.outro : (STORY_OUTROS_EN[ch.n] || 'Chapter complete.')}</p>
+    <p class="sub">${ch.n < 10 ? (ar ? '▶ الفصل التالي فُتح في القرية — القصة مستمرة...' : '▶ The next chapter is unlocked in the village — the story continues...') : (ar ? '🌙 اكتملت أسطورة قرية ضوء القمر!' : '🌙 The legend of Moonlight Village is complete!')}</p></div></div>
     <div class="actions"><button class="big primary" id="outroClose">${ar ? 'متابعة في القرية' : 'Continue in village'}</button></div>`;
   $('#outroClose').onclick = () => { profile.pendingOutro = null; saveProfile(); box.classList.add('hidden'); renderStory(); };
 }
@@ -1382,11 +1471,11 @@ function renderPetGarden() {
   const summons = $('#openSummonsBtn'); if (summons) summons.onclick = () => { if (window.MetaUI) MetaUI.open('summons'); };
 }
 const TUTORIAL_STEPS = [
- ['attack','⚔️ الخطوة 1: اضغط «هجوم» لضرب دمية التدريب.','⚔️ Step 1: Tap Attack to hit the training dummy.'],
- ['charge','💙 الخطوة 2: اضغط «شحن» لرفع الشاكرا مع الهالة.','💙 Step 2: Tap Charge to raise chakra with an aura.'],
- ['ninjutsu','🤟 الخطوة 3: افتح النينجتسو واختر مهارة؛ شاهد أختام اليد قبل الضربة.','🤟 Step 3: Open Ninjutsu and pick a skill; watch the hand seals.'],
- ['defend','🛡️ الخطوة 4: اضغط «دفاع» لتقليل الضرر.','🛡️ Step 4: Tap Defend to reduce damage.'],
- ['flee','🏃 الخطوة 5: اضغط «هروب» للعودة الآمنة إلى القرية، ثم واجه المعلم رينجي في المرحلة الثانية.','🏃 Step 5: Tap Run to return safely, then face Teacher Renji in stage two.'],
+ ['attack','⚔️ الخطوة 1 من 5: اضغط «هجوم»','⚔️ Step 1 of 5: Tap Attack','الهجوم الأساسي: تركض لدمية التدريب وتضربها بكومبو. الدمية لا ترد، فجرّب بلا خوف. الزر المطلوب ينبض بالأصفر تحت.','Basic attack: you run to the dummy and strike with a combo. It never hits back, so try freely. The needed button pulses yellow below.'],
+ ['charge','💙 الخطوة 2 من 5: اضغط «شحن»','💙 Step 2 of 5: Tap Charge','الشحن يرفع الشاكرا (الطاقة الزرقاء CP) مع هالة حولك، لأن المهارات القوية تحتاج شاكرا. الشحن يستهلك دورك.','Charge raises chakra (blue CP energy) with an aura, because strong skills need chakra. Charging uses your turn.'],
+ ['ninjutsu','🤟 الخطوة 3 من 5: افتح «نينجتسو» واختر مهارة','🤟 Step 3 of 5: Open Ninjutsu and pick a skill','راقب أختام اليد تظهر واحدًا تلو الآخر مع اسم كل ختم، ثم تنطلق الضربة العنصرية نحو الهدف.','Watch the hand seals appear one by one with each seal name, then the elemental strike flies to the target.'],
+ ['defend','🛡️ الخطوة 4 من 5: اضغط «دفاع»','🛡️ Step 4 of 5: Tap Defend','الدفاع يقلّل الضرر الذي تتلقاه في الدور التالي. استعمله عندما تتوقع ضربة قوية.','Defend reduces the damage you take next turn. Use it when you expect a strong hit.'],
+ ['flee','🏃 الخطوة 5 من 5: اضغط «هروب»','🏃 Step 5 of 5: Tap Run','الهروب يعيدك بأمان إلى القرية دون خسارة. بعدها تواجه المعلم رينجي في المرحلة الثانية، ثم تُفتح القصة والمهام والأونلاين.','Run returns you safely to the village with no loss. Next you face Teacher Renji in stage two, then story, missions and online unlock.'],
 ];
 function renderTraining() {
   const box = $('#trainingBody'); if (!box) return;
@@ -1416,12 +1505,22 @@ function renderTraining() {
 }
 function renderTutorialBanner() {
   const banner = $('#tutorialBanner'); if (!banner) return;
-  const active = state && state.mode === 'solo' && state.missionId === 'training' && !profile.tutorialDone && state.phase === 'battle';
-  banner.classList.toggle('hidden', !active);
-  if (active) {
-    const step = TUTORIAL_STEPS[Math.min(profile.tutorialStep || 0, TUTORIAL_STEPS.length - 1)];
-    banner.innerHTML = `${lang === 'ar' ? step[1] : step[2]} <button id="tutorialSkipBattle" class="chip btn">${lang === 'ar' ? 'تخطي' : 'Skip'}</button>`;
+  const ar = lang === 'ar';
+  const inDummy = state && state.mode === 'solo' && state.missionId === 'training' && !profile.tutorialDone && state.phase === 'battle';
+  const inTeacher = state && state.mode === 'solo' && state.missionId === 'teacher' && state.phase === 'battle';
+  banner.classList.toggle('hidden', !(inDummy || inTeacher));
+  if (inDummy) {
+    const idx = Math.min(profile.tutorialStep || 0, TUTORIAL_STEPS.length - 1);
+    const step = TUTORIAL_STEPS[idx];
+    const dots = TUTORIAL_STEPS.map((_, i) => `<span class="tut-dot ${i < idx ? 'done' : i === idx ? 'now' : ''}">${i < idx ? '✅' : i + 1}</span>`).join('');
+    banner.innerHTML = `<div class="tut-head">${ar ? step[1] : step[2]} <button id="tutorialSkipBattle" class="chip btn">${ar ? 'تخطي التدريب' : 'Skip training'}</button></div>
+      <div class="tut-hint">💡 ${ar ? step[3] : step[4]}</div>
+      <div class="tut-dots">${dots}<span class="tut-stage">${ar ? 'المرحلة 1: الدمية الثابتة 🎯 ثم المعلم 🏫' : 'Stage 1: static dummy 🎯 then teacher 🏫'}</span></div>`;
     const skip = $('#tutorialSkipBattle'); if (skip) skip.onclick = () => { profile.trainingStage = Math.max(profile.trainingStage || 0, 1); profile.tutorialStep = TUTORIAL_STEPS.length; saveProfile(); renderTutorialBanner(); };
+  } else if (inTeacher) {
+    banner.innerHTML = `<div class="tut-head">🏫 ${ar ? 'المرحلة 2: ضد المعلم رينجي' : 'Stage 2: vs Teacher Renji'}</div>
+      <div class="tut-hint">💡 ${ar ? 'طبّق ما تعلمته: هجوم، شحن، نينجتسو بالأختام، ودفاع. المعلم يضرب بلطف ويعالجك إن ضعفت — الهدف أن تتعلم، لا أن تخسر.' : 'Use what you learned: attack, charge, ninjutsu with seals, and defend. The teacher strikes gently and heals you if weak — the goal is learning, not losing.'}</div>
+      <div class="tut-dots"><span class="tut-dot done">✅</span><span class="tut-dot now">2</span><span class="tut-stage">${ar ? 'بعد المعلم: تُفتح القصة والمهام والأونلاين 📖' : 'After the teacher: story, missions and online unlock 📖'}</span></div>`;
   }
 }
 function advanceTutorial(actionType) {

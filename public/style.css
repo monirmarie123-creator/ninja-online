@@ -791,3 +791,85 @@ button:disabled{cursor:not-allowed}
 @keyframes poseDodgeE{0%{transform:translate(0,0)}45%{transform:translate(24%,-16%) rotate(13deg)}100%{transform:translate(0,0)}}
 .fighter.pose-fx.state-victory .art{animation:poseVictory .55s ease-in-out infinite}
 @keyframes poseVictory{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-11%) rotate(2deg)}}
+
+/* ===== Clarity & polish update (2026-12-25): seals, combat readability,
+   skill icons, guided training, story narration ===== */
+/* --- hand seals: larger, slower, counted, with progress + release flash --- */
+#sealOverlay{gap:8px;background:radial-gradient(circle at 50% 44%,rgba(10,16,60,.45),rgba(5,8,28,.88) 78%)}
+#sealSkill{position:relative;font-size:clamp(18px,4.5vw,28px);font-weight:900;color:#fff;background:linear-gradient(90deg,#7209b7,#4361ee);border:3px solid #ffe9a8;border-radius:999px;padding:6px 22px;box-shadow:0 0 24px rgba(114,9,183,.8);text-shadow:0 2px 4px #000;max-width:94vw;text-align:center}
+#sealActorImg{width:118px;height:150px}
+.seal-svg{width:min(420px,88vw);filter:drop-shadow(0 0 22px rgba(255,183,3,.85))}
+#sealBig.seal-pop{animation:sealPopClear .47s ease-out}
+@keyframes sealPopClear{0%{transform:scale(.55) rotate(-8deg);opacity:.4}55%{transform:scale(1.14) rotate(3deg);opacity:1}100%{transform:scale(1) rotate(0)}}
+#sealName{font-size:clamp(34px,8vw,52px)}
+#sealCount{position:relative;font-size:17px;font-weight:900;color:#7ee8fa;text-shadow:0 2px 6px #000}
+#sealProgress{position:relative;width:min(420px,82vw);height:14px;background:rgba(255,255,255,.16);border:2px solid #ffe9a8;border-radius:999px;overflow:hidden}
+#sealProgressFill{display:block;height:100%;width:0;background:linear-gradient(90deg,#4cc9f0,#ffd60a,#ff8500);transition:width .45s ease-out}
+.seal-chip{font-size:15px;padding:5px 13px;display:inline-flex;align-items:center;gap:5px}
+.seal-chip .seal-svg{width:34px}
+.seal-chip.lit{transform:scale(1.18)}
+.seal-release{font-size:110px;display:inline-block;animation:sealRelease .45s ease-out}
+@keyframes sealRelease{0%{transform:scale(.4)}55%{transform:scale(1.45)}100%{transform:scale(1.15)}}
+#sealOverlay.seal-flash{background:radial-gradient(circle at 50% 44%,rgba(255,240,190,.85),rgba(255,140,0,.45) 55%,rgba(5,8,28,.85) 85%)}
+/* --- combat readability: who acts, who is targeted, objective --- */
+#battleObjective{width:100%;text-align:center;font-size:13.5px;font-weight:800;color:#ffe9a8;text-shadow:0 2px 6px #000;background:rgba(10,14,40,.55);border-radius:999px;padding:3px 12px;max-width:96vw;margin:0 auto}
+#turnBanner{font-size:16px;padding:6px 20px;border-color:#ffd60a;box-shadow:0 0 18px rgba(255,183,3,.55)}
+.turn-arrow{position:absolute;top:-64px;left:50%;transform:translateX(-50%);z-index:8;color:#ffd60a;font-size:26px;font-weight:900;text-align:center;line-height:1;text-shadow:0 2px 6px #000;animation:turnArrowBob .7s ease-in-out infinite;pointer-events:none;white-space:nowrap}
+.turn-arrow span{display:block;font-size:11px;background:#9d0208;color:#fff;border:2px solid #ffe9a8;border-radius:999px;padding:2px 9px;margin-top:1px}
+@keyframes turnArrowBob{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(7px)}}
+.target-marker{position:absolute;top:-58px;left:50%;transform:translateX(-50%);z-index:8;font-size:24px;text-align:center;line-height:1;opacity:0;pointer-events:none;white-space:nowrap;transition:opacity .2s}
+.target-marker span{display:block;font-size:11px;font-weight:900;background:#ff3355;color:#fff;border:2px solid #fff;border-radius:999px;padding:2px 9px}
+.fighter.selected-target .target-marker,.fighter.targeted-now .target-marker{opacity:1;animation:turnArrowBob .7s ease-in-out infinite}
+.fighter.acting-now .fighter-img{filter:drop-shadow(0 0 22px rgba(255,214,10,1)) brightness(1.14)}
+.fighter.acting-now .turn-ring{opacity:1;border-color:#ffd60a;box-shadow:0 0 26px rgba(255,214,10,.95)}
+.fighter.targeted-now .fighter-img{filter:drop-shadow(0 0 20px rgba(255,51,85,.95))}
+.fighter.targeted-now .plate{border-color:#ff3355;box-shadow:0 0 16px rgba(255,51,85,.8)}
+.fighter.windup .art{transform:scale(.94,.88) translateY(4%)}
+.fighter .plate{padding:4px 9px 5px}
+.fighter .fname{font-size:12.5px}
+.fighter .stat-num{font-size:11px;font-weight:800}
+.turn-chip{font-size:12px;padding:3px 11px}
+.turn-chip.active{font-size:13px}
+/* bigger, longer-lived damage numbers, centered on the target */
+.dmg{font-size:clamp(34px,7vw,52px);transform:translateX(-50%);animation:dmgUpClear 1.6s ease-out forwards;white-space:nowrap;z-index:16}
+.dmg.crit{font-size:clamp(44px,9vw,66px)}
+.dmg.heal{font-size:clamp(30px,6vw,44px)}
+.dmg.dodge{font-size:clamp(24px,5vw,34px)}
+.dmg.blocked{font-size:clamp(26px,5.5vw,38px)}
+@keyframes dmgUpClear{0%{transform:translateX(-50%) translateY(10px) scale(.6);opacity:0}16%{transform:translateX(-50%) translateY(0) scale(1.18);opacity:1}30%{transform:translateX(-50%) translateY(-8px) scale(1)}78%{opacity:1}100%{transform:translateX(-50%) translateY(-64px) scale(1);opacity:0}}
+#skillBanner{font-size:clamp(22px,5vw,36px);padding:12px 36px}
+/* --- skill buttons: larger picture, readable cost/cooldown/lock --- */
+.act{width:72px;height:72px}
+.act .skill-pic{width:42px;height:42px}
+.skill-pic-glyph{font-size:27px}
+.act .icon{font-size:30px;margin-top:8px}
+.act .label{font-size:10px}
+.act .cost{font-size:11.5px;padding:2px 7px;top:-7px}
+.act .cooldown{position:absolute;bottom:-7px;left:50%;transform:translateX(-50%);background:#e63946;border:2px solid #fff;border-radius:999px;font-size:10px;font-weight:900;padding:1px 7px;z-index:3;white-space:nowrap}
+.act .lock-badge{position:absolute;bottom:-7px;left:50%;transform:translateX(-50%);background:#3a3f44;border:2px solid #ffd60a;color:#ffe9a8;border-radius:999px;font-size:10px;font-weight:900;padding:1px 7px;z-index:3;white-space:nowrap}
+.act:disabled{opacity:.48}
+.act.guide-pulse{outline:4px solid #ffd60a;outline-offset:3px;animation:guidePulse .8s ease-in-out infinite;z-index:4}
+@keyframes guidePulse{0%,100%{transform:scale(1);box-shadow:0 0 14px rgba(255,214,10,.8)}50%{transform:scale(1.16);box-shadow:0 0 34px rgba(255,214,10,1)}}
+@media (orientation:portrait){.act{width:60px;height:60px}.act .skill-pic{width:34px;height:34px}.skill-pic-glyph{font-size:22px}.act .label{font-size:9px}#sealActorImg{width:92px;height:118px}}
+@media (orientation:landscape) and (max-height:500px){.act{width:56px;height:56px}.act .skill-pic{width:32px;height:32px}.skill-pic-glyph{font-size:21px}.act .label{font-size:9px}#sealActorImg{display:none}.seal-svg{width:min(300px,60vw)}}
+/* --- guided training banner --- */
+#tutorialBanner{width:100%;max-width:860px;margin:0 auto;background:linear-gradient(180deg,rgba(58,38,0,.94),rgba(30,20,0,.94));border:3px solid #ffd60a;border-radius:16px;padding:8px 14px;color:#fff;box-shadow:0 0 24px rgba(255,183,3,.65);text-align:start}
+.tut-head{font-size:clamp(16px,3.6vw,21px);font-weight:900;color:#ffe9a8;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.tut-hint{font-size:clamp(13px,3vw,16px);line-height:1.65;margin-top:3px;font-weight:700}
+.tut-dots{display:flex;align-items:center;gap:7px;margin-top:6px;flex-wrap:wrap}
+.tut-dot{width:28px;height:28px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:rgba(255,255,255,.16);border:2px solid rgba(255,233,168,.6);font-weight:900;font-size:14px}
+.tut-dot.done{background:#06d6a0;border-color:#fff}
+.tut-dot.now{background:#ffd60a;color:#3a2200;border-color:#fff;transform:scale(1.18);box-shadow:0 0 16px rgba(255,214,10,.9)}
+.tut-stage{font-size:13px;font-weight:800;color:#7ee8fa}
+/* --- story narration: scene card, dialogue, choices --- */
+.story-progress{height:10px;background:rgba(74,44,16,.25);border-radius:999px;overflow:hidden;margin:6px 0 10px}
+.story-progress i{display:block;height:100%;background:linear-gradient(90deg,#f77f00,#ffb703);transition:width .4s ease-out}
+.story-scene{text-align:center;padding:6px 4px}
+.story-place{font-size:clamp(19px,4.5vw,27px);font-weight:900;color:#7a2d08;margin-bottom:6px}
+.story-scene-art{height:min(220px,34dvh);width:auto;object-fit:contain;filter:drop-shadow(0 10px 18px rgba(0,0,0,.4));animation:heroBob 2.8s ease-in-out infinite}
+.story-narrator{font-size:clamp(16px,3.8vw,20px);line-height:1.9;font-weight:700;background:rgba(255,250,235,.75);border-inline-start:5px solid #f77f00;border-radius:12px;padding:10px 14px;text-align:start}
+.dialogue-body .dialogue-text{font-size:clamp(17px,4vw,22px);line-height:1.85;font-weight:800}
+.dialogue-body.hero-line{background:linear-gradient(160deg,rgba(255,230,109,.5),rgba(255,250,235,.85));border-radius:16px;padding:8px}
+.story-choices{display:flex;flex-direction:column;gap:9px;margin-top:10px}
+.story-choice{font-size:clamp(15px,3.6vw,19px);line-height:1.6;text-align:start;white-space:normal;height:auto;padding:12px 16px}
+.story-choice:hover,.story-choice:active{border-color:#f77f00;background:#fff3d6}
