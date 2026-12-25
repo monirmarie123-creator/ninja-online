@@ -603,6 +603,9 @@ async function main() {
     check('client meta: pvp challenge clan points season', metaJs.includes('pvp_challenge') && metaJs.includes('clan points') || metaJs.includes('نقطة عشيرة'));
 
 
+    const cssFix = fsx.readFileSync(path.join(pub, 'style.css'), 'utf8');
+    check('screenshot fix: compact skill banner + small bottom seal panel', cssFix.includes('Screenshot fix 2026-12-25') && cssFix.includes('-webkit-line-clamp:2') && cssFix.includes('width:min(140px,36vw)') && cssFix.includes('bottom:104px'));
+    check('screenshot fix: story button contrast + HUD grid no overlap', cssFix.includes('.story-choice,.story-choices .big') && cssFix.includes('color:#2b1608') && cssFix.includes('#battleTop{display:grid'));
     // PvP challenge accept/reject + clan ranking fields (functional, two accounts)
     const pc1 = new Client('PC1'); await pc1.connect();
     const pc2 = new Client('PC2'); await pc2.connect();
