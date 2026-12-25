@@ -127,6 +127,14 @@ async function playBattle(a, b, label) {
 
     const beforeSeq = st.lastEvent ? st.lastEvent.seq : 0;
     actor.send({ type: 'action', action });
+    // Interactive seals: answer the server challenge like a player would.
+    for (let i = 0; i < 30; i++) {
+      await sleep(60);
+      const ch = a.state && a.state.sealChallenge;
+      if (!ch) break;
+      const owner = ch.ownerId === a.playerId ? a : b;
+      owner.send({ type: 'seal_input', challengeId: ch.id, seal: ch.sequence[ch.progress] });
+    }
     await a.waitState(s => s.phase === 'finished' || (s.lastEvent && s.lastEvent.seq > beforeSeq));
     await sleep(5);
   }
@@ -146,7 +154,7 @@ async function main() {
     const page = await (await fetch(BASE + '/')).text();
     check('client page served (RTL + team formation + settings)', page.includes('dir="rtl"') && page.includes('SHINOBI LEGENDS') && page.includes('companionGrid') && page.includes('settingsPanel'));
     const appJs = await (await fetch(BASE + '/app.js')).text();
-    check('client JS served (i18n + circular actions + seals)', appJs.includes('SEAL_NAMES') && appJs.includes('applyLang') && appJs.includes('actionCluster') === false && appJs.includes('ninjutsu-menu'));
+    check('client JS served (i18n + circular actions + seals)', appJs.includes('SEAL_NAMES') && appJs.includes('applyLang') && appJs.includes('sealInputPanel') && appJs.includes('ninjutsu-menu'));
     const css = await (await fetch(BASE + '/style.css')).text();
     check('client CSS served (bamboo + circular icons)', css.includes('bamboo-bg') && css.includes('border-radius:50%'));
 
@@ -186,6 +194,10 @@ async function main() {
     const loserSide = arenaEnd.fighters.filter(f => f.ownerId !== arenaEnd.winner);
     check('losing team all defeated (server-authoritative)', loserSide.every(f => !f.alive && f.hp === 0));
     check('hand-seal sequences sent with ninjutsu', seen.seals);
+    check('phase1: interactive seals client (input grid, timer, cancel, rating)', appJs.includes('seal_input') && appJs.includes('sealCancel') && appJs.includes('sealRating') && page.includes('sealInputPanel'));
+    check('phase1: HP colors + disabled reasons + double-tap lock + fx toggle', appJs.includes('hp-high') && appJs.includes('data-reason') && appJs.includes('_actionLock') && appJs.includes('shinobi-fx-off'));
+    const worldJs = await (await fetch(BASE + '/world.js')).text();
+    check('phase1: open world alpha prototype served', worldJs.includes('ShinobiWorld') && worldJs.includes('Training Forest') && page.includes('worldCanvas'));
     check('status effect applied (burn/poison/stun/debuff)', seen.statusApplied);
     check('combined team attack executed', seen.combined);
     check('ultimate ability executed', seen.ultimate);
